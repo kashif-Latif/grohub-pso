@@ -38,7 +38,7 @@ grohub-pos  (repo root)
     │   ├── profile.js       Name and super-admin flag from app_users
     │   └── session.js       Remembers the last shop on this till
     ├── pages/
-    │   ├── Login.jsx        Sign-in page
+    │   ├── Login.jsx        Sign-in page — Shop mode and Admin mode
     │   └── Till.jsx         Home screen after sign-in
     └── styles/
         └── index.css        Shared classes: .card .field .label .btn-primary .btn-quiet .pill .eyebrow
@@ -65,6 +65,19 @@ The sign-in wordmark is the one exception: `.wordmark` in `index.css` sizes itse
 from the panel width (`clamp(2.25rem, 12.5cqw, 5.5rem)`), so it scales with the
 screen and never overflows. Its animations (word rise, mirror, scanner beam) are
 also in `index.css` and switch off for people who ask for reduced motion.
+
+## Two sign-in modes
+
+The login screen has a **Shop sign-in / Admin** toggle (`src/pages/Login.jsx`):
+
+- **Shop sign-in** — pick the shop, then email + password. `signInToShop` checks
+  the account may open that shop (`pos_user_shops`), unless it's a super admin.
+- **Admin** — email + password only, no shop. `signInAsAdmin` requires
+  `is_super_admin`; anyone else is signed straight back out.
+
+After sign-in a cashier is fixed to their shop; a super admin lands on Head
+Office and gets a **shop switcher** in the sidebar footer to view any shop. The
+current shop lives in `src/lib/shopContext.js` and is provided by `AppShell`.
 
 ## Who is a super admin
 

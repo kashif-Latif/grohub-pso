@@ -3,11 +3,17 @@ import { useNavigate } from "react-router-dom";
 import BrandPanel from "../components/BrandPanel";
 import ShopSelect from "../components/ShopSelect";
 import { isConfigured } from "../lib/supabase";
-import { signInToShop } from "../lib/auth";
+import { signInToShop, signInAsAdmin } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
+
+const MODES = [
+  { key: "shop", label: "Shop sign-in" },
+  { key: "admin", label: "Admin" },
+];
 
 export default function Login() {
   const navigate = useNavigate();
+  const [mode, setMode] = useState("shop");
   const [shopId, setShopId] = useState(() => lastShop()?.id?.toString() ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,19 +21,28 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const isAdmin = mode === "admin";
+
+  function switchMode(next) {
+    setMode(next);
+    setError("");
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
-    if (!shopId) return setError("Choose your shop first.");
+    if (!isAdmin && !shopId) return setError("Choose your shop first.");
     if (!email.trim()) return setError("Enter your email.");
     if (!password) return setError("Enter your password.");
 
     setBusy(true);
-    const result = await signInToShop({ email, password, shopId });
+    const result = isAdmin
+      ? await signInAsAdmin({ email, password })
+      : await signInToShop({ email, password, shopId });
     setBusy(false);
 
     if (!result.ok) return setError(result.message);
-    rememberShop(shopId);
+    if (!isAdmin) rememberShop(shopId);
     navigate("/till", { replace: true });
   }
 
@@ -38,11 +53,33 @@ export default function Login() {
       <section className="flex items-center justify-center px-5 py-8 sm:px-10 lg:py-10">
         <div className="w-full max-w-[380px]">
           <h2 className="rise text-xl font-extrabold tracking-[-0.01em] text-ink sm:text-2xl" style={{ "--i": 2 }}>
-            Sign in to your shop
+            {isAdmin ? "Admin sign-in" : "Sign in to your shop"}
           </h2>
           <p className="rise mt-1.5 text-base text-mist" style={{ "--i": 3 }}>
-            Use the email and password Head Office gave you.
+            {isAdmin ? "Admin access — email and password only." : "Use the email and password Head Office gave you."}
           </p>
+
+          <div
+            className="rise mt-5 inline-flex rounded-control bg-paper p-1 ring-1 ring-line"
+            role="tablist"
+            aria-label="Sign-in type"
+            style={{ "--i": 4 }}
+          >
+            {MODES.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.key}
+                onClick={() => switchMode(m.key)}
+                className={`focus-ring h-9 rounded-[7px] px-4 text-sm font-semibold transition-colors ${
+                  mode === m.key ? "bg-white text-ink shadow-card" : "text-mist hover:text-ink"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
 
           {!isConfigured && (
             <div role="alert" className="mt-5 rounded-control border border-danger/25 bg-danger/5 px-3.5 py-3 text-sm text-danger">
@@ -52,12 +89,14 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="rise mt-6 space-y-4" style={{ "--i": 5 }} noValidate>
-            <div>
-              <label htmlFor="shop" className="label">
-                Shop
-              </label>
-              <ShopSelect value={shopId} onChange={setShopId} disabled={busy} />
-            </div>
+            {!isAdmin && (
+              <div>
+                <label htmlFor="shop" className="label">
+                  Shop
+                </label>
+                <ShopSelect value={shopId} onChange={setShopId} disabled={busy} />
+              </div>
+            )}
 
             <div>
               <label htmlFor="email" className="label">
@@ -110,7 +149,7 @@ export default function Login() {
             )}
 
             <button type="submit" disabled={busy || !isConfigured} className="btn-primary focus-ring w-full">
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? "Signing in…" : isAdmin ? "Sign in as admin" : "Sign in"}
             </button>
           </form>
 

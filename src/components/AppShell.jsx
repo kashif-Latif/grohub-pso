@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
-import { lastShop } from "../lib/session";
+import { lastShop, rememberShop } from "../lib/session";
+import { businessOf, findShop } from "../config/shops";
 import { fetchProfile } from "../lib/profile";
-import { businessOf } from "../config/shops";
+import { ShopContext } from "../lib/shopContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+
+const HEAD_OFFICE_ID = 13;
 
 /** True while the browser has a network connection. Tills lose internet; show it. */
 function useOnline() {
@@ -24,15 +27,16 @@ function useOnline() {
 }
 
 /**
- * The frame every signed-in screen sits in: menu on the left, bar on top,
- * the screen itself as `children`. New screens only supply their content.
+ * The frame every signed-in screen sits in: menu on the left, bar on top, the
+ * screen itself as `children`. Holds the shop context: a cashier is fixed to
+ * the shop they signed in to; an admin can switch it from the sidebar.
  */
 export default function AppShell({ session, children }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const online = useOnline();
-  const shop = lastShop();
   const [profile, setProfile] = useState(null);
+  const [shopId, setShopId] = useState(() => lastShop()?.id ?? null);
   const userId = session?.user?.id;
 
   useEffect(() => {
@@ -43,26 +47,51 @@ export default function AppShell({ session, children }) {
     };
   }, [userId]);
 
+  // An admin who signed in without a shop lands on Head Office; they can switch.
+  useEffect(() => {
+    if (profile?.isSuperAdmin && shopId == null) {
+      rememberShop(HEAD_OFFICE_ID);
+      setShopId(HEAD_OFFICE_ID);
+    }
+  }, [profile, shopId]);
+
+  const isSuperAdmin = profile?.isSuperAdmin === true;
+  const shop = findShop(shopId);
+
+  function setShop(id) {
+    rememberShop(id);
+    setShopId(Number(id));
+  }
+
   async function handleSignOut() {
     await signOut();
     navigate("/login", { replace: true });
   }
 
   return (
-    <div className="min-h-full">
-      <Sidebar
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        shopName={shop?.name ?? "Your shop"}
-        business={shop ? businessOf(shop.id) : null}
-      />
-      <div className="lg:pl-[248px]">
-        <Topbar onMenu={() => setMenuOpen(true)} email={session?.user?.email}
-          name={profile?.name}
-          role={profile?.isSuperAdmin ? "Super admin" : "Cashier"}
-          onSignOut={handleSignOut} online={online} />
-        <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+    <ShopContext.Provider value={{ shop, setShop }}>
+      <div className="min-h-full">
+        <Sidebar
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          shopName={shop?.name ?? "Your shop"}
+          business={shop ? businessOf(shop.id) : null}
+          isAdmin={isSuperAdmin}
+          shopId={shopId}
+          onShopChange={setShop}
+        />
+        <div className="lg:pl-[248px]">
+          <Topbar
+            onMenu={() => setMenuOpen(true)}
+            email={session?.user?.email}
+            name={profile?.name}
+            role={isSuperAdmin ? "Super admin" : "Cashier"}
+            onSignOut={handleSignOut}
+            online={online}
+          />
+          <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+        </div>
       </div>
-    </div>
+    </ShopContext.Provider>
   );
 }

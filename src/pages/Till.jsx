@@ -3,7 +3,7 @@ import Icon from "../components/Icon";
 import QuickAction from "../components/QuickAction";
 import { QUICK_ACTIONS } from "../config/nav";
 import { businessOf } from "../config/shops";
-import { lastShop } from "../lib/session";
+import { useShop } from "../lib/shopContext";
 
 function greeting() {
   const h = new Date().getHours();
@@ -30,14 +30,14 @@ function Row({ icon, label, value }) {
  * Home screen after sign-in. Shows the shop, the quick actions and what is
  * built so far. No sales figures are shown until the sale screen writes real ones.
  */
-export default function Till({ session }) {
-  const shop = lastShop();
+function Home({ session }) {
+  const { shop } = useShop();
   const signedInAt = session?.user?.last_sign_in_at
     ? new Date(session.user.last_sign_in_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     : "—";
 
   return (
-    <AppShell session={session}>
+    <>
       <div className="rise">
         <p className="text-sm font-semibold text-signal">{greeting()}</p>
         <h1 className="mt-0.5 text-2xl font-extrabold tracking-[-0.02em] text-ink">{shop?.name ?? "Your shop"}</h1>
@@ -87,6 +87,14 @@ export default function Till({ session }) {
           </div>
         </section>
       </div>
+    </>
+  );
+}
+
+export default function Till({ session }) {
+  return (
+    <AppShell session={session}>
+      <Home session={session} />
     </AppShell>
   );
 }
