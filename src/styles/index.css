@@ -1,0 +1,116 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-paper font-sans text-ink antialiased;
+  font-stretch: 100%;
+}
+
+/* ── The brand mark: heading, its counter reflection, and the scanner ── */
+
+.brand-word {
+  font-stretch: 125%;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 0.86;
+}
+
+/* The reflection: the same words flipped under a glossy counter edge. */
+.brand-reflection {
+  transform: scaleY(-1);
+  opacity: 0.22;
+  filter: blur(0.6px);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 62%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 62%);
+  user-select: none;
+}
+
+/* A barcode-scanner beam that passes over the name once on load, then
+   again every few seconds. The only animation on the page. */
+.scan-beam {
+  position: absolute;
+  top: -6%;
+  bottom: -6%;
+  width: 3px;
+  left: -4%;
+  border-radius: 3px;
+  background: #f3a83b;
+  box-shadow: 0 0 18px 6px rgba(243, 168, 59, 0.55), 0 0 60px 18px rgba(243, 168, 59, 0.18);
+  animation: scan 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 0.6s 1 both, scan 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 10s infinite;
+  pointer-events: none;
+}
+
+.scan-glow {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(243, 168, 59, 0.16), transparent);
+  width: 22%;
+  left: -26%;
+  animation: scan-glow 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 0.6s 1 both, scan-glow 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 10s infinite;
+  pointer-events: none;
+}
+
+@keyframes scan {
+  0% { left: -4%; opacity: 0; }
+  10% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { left: 104%; opacity: 0; }
+}
+
+@keyframes scan-glow {
+  0% { left: -26%; opacity: 0; }
+  10% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { left: 104%; opacity: 0; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.rise {
+  animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-beam,
+  .scan-glow {
+    animation: none;
+    display: none;
+  }
+  .rise {
+    animation: none;
+  }
+}
+
+/* Form fields */
+.field {
+  @apply w-full rounded-[10px] border border-line bg-white px-4 py-3.5 text-[16px] text-ink outline-none transition-colors;
+}
+.field::placeholder {
+  color: #94a1b6;
+}
+.field:hover {
+  border-color: #a9b6ca;
+}
+.field:focus-visible {
+  border-color: #2f5fa7;
+  box-shadow: 0 0 0 3px rgba(47, 95, 167, 0.22);
+}
+
+.focus-ring:focus-visible {
+  outline: 3px solid #2f5fa7;
+  outline-offset: 2px;
+}
