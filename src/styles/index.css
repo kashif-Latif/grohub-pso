@@ -13,104 +13,182 @@ body,
 }
 
 body {
-  @apply bg-paper font-sans text-ink antialiased;
-  font-stretch: 100%;
+  @apply bg-paper font-sans text-base text-ink antialiased;
 }
 
-/* ── The brand mark: heading, its counter reflection, and the scanner ── */
+@layer components {
+  /* Surfaces */
+  .card {
+    @apply rounded-card border border-line bg-white shadow-card;
+  }
 
-.brand-word {
-  font-stretch: 125%;
-  font-weight: 900;
-  letter-spacing: -0.035em;
-  line-height: 0.86;
+  /* Form controls: one height (44px) everywhere */
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+  .field {
+    @apply h-11 w-full rounded-control border border-line bg-white px-3.5 text-md text-ink outline-none transition-colors sm:text-base;
+  }
+  .field::placeholder {
+    color: #a59c95;
+  }
+  .field:hover {
+    border-color: #d3cac1;
+  }
+  .field:focus-visible {
+    @apply border-signal;
+    box-shadow: 0 0 0 3px rgba(217, 72, 15, 0.16);
+  }
+  .field:disabled {
+    @apply cursor-not-allowed bg-paper text-mist;
+  }
+
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-control px-4 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-signal-bright to-signal text-white shadow-[0_6px_16px_-6px_rgba(217,72,15,.6)] hover:brightness-105 active:brightness-95;
+  }
+  .btn-quiet {
+    @apply btn border border-line bg-white text-ink hover:bg-paper;
+  }
+
+  .focus-ring:focus-visible {
+    outline: 3px solid rgba(217, 72, 15, 0.45);
+    outline-offset: 2px;
+  }
+
+  .pill {
+    @apply inline-flex h-5 items-center rounded-full px-2 text-xs font-semibold;
+  }
+
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[0.08em] text-mist;
+  }
 }
 
-/* The reflection: the same words flipped under a glossy counter edge. */
-.brand-reflection {
-  transform: scaleY(-1);
-  opacity: 0.22;
-  filter: blur(0.6px);
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 62%);
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 62%);
+/* ── Sign-in brand panel ─────────────────────────────────────────────
+   The name stands on a glossy counter and is mirrored below it. Its size
+   follows the panel width (cqw), so it never overflows or looks oversized. */
+.brand-panel {
+  container-type: inline-size;
+}
+.wordmark {
+  font-size: clamp(2.25rem, 12.5cqw, 5.5rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.wordmark-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em; /* room for descenders inside the clip */
+}
+.wordmark-line > span {
+  display: block;
+  animation: word-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 110ms + 120ms);
+}
+.wordmark-accent {
+  background: linear-gradient(100deg, #ffa63d 0%, #f97316 55%, #d9480f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.counter-edge {
+  height: 1px;
+  margin: 0.14em 0 0.1em;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15) 60%, transparent);
+  transform-origin: left;
+  animation: edge-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.45s both;
+}
+.reflection {
+  height: 1.35em;
+  overflow: hidden;
   user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent 85%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent 85%);
+  animation: fade-in 1.2s ease 0.7s both;
 }
-
-/* A barcode-scanner beam that passes over the name once on load, then
-   again every few seconds. The only animation on the page. */
-.scan-beam {
+.reflection > div {
+  transform: scaleY(-1);
+  transform-origin: top;
+  translate: 0 100%;
+  filter: blur(0.5px);
+  opacity: 0.5;
+}
+/* Scanner beam: sweeps across the name once on load, then every 8s. */
+.scan-track {
   position: absolute;
-  top: -6%;
-  bottom: -6%;
-  width: 3px;
-  left: -4%;
-  border-radius: 3px;
-  background: #f3a83b;
-  box-shadow: 0 0 18px 6px rgba(243, 168, 59, 0.55), 0 0 60px 18px rgba(243, 168, 59, 0.18);
-  animation: scan 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 0.6s 1 both, scan 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 10s infinite;
+  inset: -4% -3%;
   pointer-events: none;
+  animation: sweep 8s cubic-bezier(0.65, 0, 0.35, 1) 1.1s infinite;
+  opacity: 0;
 }
-
-.scan-glow {
+.scan-track::before {
+  content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(243, 168, 59, 0.16), transparent);
-  width: 22%;
-  left: -26%;
-  animation: scan-glow 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 0.6s 1 both, scan-glow 2.6s cubic-bezier(0.6, 0.05, 0.3, 1) 10s infinite;
-  pointer-events: none;
+  inset-block: 0;
+  left: -90px;
+  width: 90px;
+  background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.16));
+}
+.scan-track::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: #ffa63d;
+  box-shadow: 0 0 14px 3px rgba(249, 115, 22, 0.7), 0 0 44px 12px rgba(249, 115, 22, 0.22);
+}
+.glow {
+  animation: drift 14s ease-in-out infinite alternate;
 }
 
-@keyframes scan {
-  0% { left: -4%; opacity: 0; }
-  10% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { left: 104%; opacity: 0; }
+@keyframes word-up {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0); }
+}
+@keyframes edge-in {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sweep {
+  0% { transform: translateX(0); opacity: 0; }
+  3% { opacity: 1; }
+  27% { opacity: 1; }
+  30%, 100% { transform: translateX(100%); opacity: 0; }
+}
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(6%, 8%) scale(1.12); }
 }
 
-@keyframes scan-glow {
-  0% { left: -26%; opacity: 0; }
-  10% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { left: 104%; opacity: 0; }
+/* Content entrance. Stagger with style={{ "--i": n }}. */
+.rise {
+  animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
 }
-
 @keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.rise {
-  animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .scan-beam,
-  .scan-glow {
-    animation: none;
-    display: none;
-  }
+  .wordmark-line > span,
+  .counter-edge,
+  .reflection,
+  .glow,
   .rise {
     animation: none;
   }
-}
-
-/* Form fields */
-.field {
-  @apply w-full rounded-[10px] border border-line bg-white px-4 py-3.5 text-[16px] text-ink outline-none transition-colors;
-}
-.field::placeholder {
-  color: #94a1b6;
-}
-.field:hover {
-  border-color: #a9b6ca;
-}
-.field:focus-visible {
-  border-color: #2f5fa7;
-  box-shadow: 0 0 0 3px rgba(47, 95, 167, 0.22);
-}
-
-.focus-ring:focus-visible {
-  outline: 3px solid #2f5fa7;
-  outline-offset: 2px;
+  .scan-track {
+    display: none;
+  }
 }

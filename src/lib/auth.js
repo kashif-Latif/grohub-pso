@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { fetchProfile } from "./profile";
 
 /**
  * Signs a cashier in and checks they may use the chosen shop.
@@ -7,6 +8,7 @@ import { supabase } from "./supabase";
  * Shop rule: if the account has shop links in pos_user_shops, the chosen shop
  * must be one of them. An account with no links yet is let in, so the tills
  * can be used while shop access is being set up in Karkhana.
+ * Super admins (app_users.is_super_admin) may open any shop.
  */
 export async function signInToShop({ email, password, shopId }) {
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -27,6 +29,9 @@ export async function signInToShop({ email, password, shopId }) {
     }
     return { ok: false, message: error.message };
   }
+
+  const profile = await fetchProfile(data.user.id);
+  if (profile?.isSuperAdmin) return { ok: true };
 
   const { data: links, error: linkError } = await supabase
     .from("pos_user_shops")

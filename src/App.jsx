@@ -19,7 +19,7 @@ export default function App() {
   }, []);
 
   if (session === undefined) {
-    return <div className="min-h-full bg-counter" aria-busy="true" />;
+    return <div className="min-h-full bg-paper" aria-busy="true" />;
   }
 
   return (

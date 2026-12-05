@@ -33,3 +33,7 @@ export const SHOP_GROUPS = [
 export const ALL_SHOPS = SHOP_GROUPS.flatMap((g) => g.shops);
 
 export const findShop = (id) => ALL_SHOPS.find((s) => String(s.id) === String(id)) ?? null;
+
+/** "TopShop", "Fashion Collection" or "Office" for a shop id. */
+export const businessOf = (id) =>
+  SHOP_GROUPS.find((g) => g.shops.some((s) => String(s.id) === String(id)))?.business ?? null;

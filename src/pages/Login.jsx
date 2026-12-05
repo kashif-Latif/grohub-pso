@@ -32,30 +32,35 @@ export default function Login() {
   }
 
   return (
-    <main className="grid min-h-full lg:grid-cols-[minmax(0,1.35fr)_minmax(420px,1fr)]">
+    <main className="grid min-h-full lg:grid-cols-[minmax(0,1.15fr)_minmax(440px,1fr)]">
       <BrandPanel />
 
-      <section className="flex items-center justify-center px-6 py-10 sm:px-10 lg:px-14">
-        <div className="w-full max-w-[400px]">
-          <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-ink">Sign in to your shop</h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-mist">Use the email and password Head Office gave you.</p>
+      <section className="flex items-center justify-center px-5 py-8 sm:px-10 lg:py-10">
+        <div className="w-full max-w-[380px]">
+          <h2 className="rise text-xl font-extrabold tracking-[-0.01em] text-ink sm:text-2xl" style={{ "--i": 2 }}>
+            Sign in to your shop
+          </h2>
+          <p className="rise mt-1.5 text-base text-mist" style={{ "--i": 3 }}>
+            Use the email and password Head Office gave you.
+          </p>
 
           {!isConfigured && (
-            <div role="alert" className="mt-6 rounded-[10px] border border-danger/30 bg-danger/5 px-4 py-3 text-[14px] leading-relaxed text-danger">
-              This site isn't connected to the database yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel, then redeploy.
+            <div role="alert" className="mt-5 rounded-control border border-danger/25 bg-danger/5 px-3.5 py-3 text-sm text-danger">
+              This site isn't connected to the database yet. Add <b className="font-semibold">VITE_SUPABASE_URL</b> and{" "}
+              <b className="font-semibold">VITE_SUPABASE_ANON_KEY</b> in Vercel, then redeploy.
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+          <form onSubmit={handleSubmit} className="rise mt-6 space-y-4" style={{ "--i": 5 }} noValidate>
             <div>
-              <label htmlFor="shop" className="mb-2 block text-[14px] font-semibold text-ink">
+              <label htmlFor="shop" className="label">
                 Shop
               </label>
               <ShopSelect value={shopId} onChange={setShopId} disabled={busy} />
             </div>
 
             <div>
-              <label htmlFor="email" className="mb-2 block text-[14px] font-semibold text-ink">
+              <label htmlFor="email" className="label">
                 Email
               </label>
               <input
@@ -73,7 +78,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-2 block text-[14px] font-semibold text-ink">
+              <label htmlFor="password" className="label">
                 Password
               </label>
               <div className="relative">
@@ -81,7 +86,7 @@ export default function Login() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  className="field pr-20"
+                  className="field pr-16"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={busy}
@@ -90,7 +95,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="focus-ring absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-3 py-1.5 text-[13px] font-semibold text-signal hover:bg-signal/10"
+                  className="focus-ring absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-lg px-2.5 text-sm font-semibold text-signal hover:bg-signal-soft"
                   aria-pressed={showPassword}
                 >
                   {showPassword ? "Hide" : "Show"}
@@ -99,21 +104,17 @@ export default function Login() {
             </div>
 
             {error && (
-              <p role="alert" className="rounded-[10px] bg-danger/[0.07] px-4 py-3 text-[14px] leading-relaxed text-danger">
+              <p role="alert" className="rounded-control bg-danger/[0.07] px-3.5 py-2.5 text-sm text-danger">
                 {error}
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={busy || !isConfigured}
-              className="focus-ring w-full rounded-[12px] bg-marigold px-5 py-4 text-[16px] font-extrabold text-counter transition-[transform,filter] hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <button type="submit" disabled={busy || !isConfigured} className="btn-primary focus-ring w-full">
               {busy ? "Signing in…" : "Sign in"}
             </button>
           </form>
 
-          <p className="mt-8 text-[14px] leading-relaxed text-mist">
+          <p className="rise mt-6 text-sm text-mist" style={{ "--i": 7 }}>
             Forgot your password? Ask Head Office to reset it.
           </p>
         </div>

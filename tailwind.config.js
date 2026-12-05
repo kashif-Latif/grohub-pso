@@ -1,36 +1,55 @@
-/** Grohub POS design tokens. Kept separate from Karkhana on purpose. */
+/**
+ * Grohub POS design tokens — "Ember" theme.
+ * Orange on warm paper, with a near-black brand panel. Kept separate from Karkhana on purpose.
+ */
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       colors: {
-        counter: "#0F1E3A", // deep navy of the brand panel
-        signal: "#2F5FA7",  // secondary blue
-        marigold: "#F3A83B", // scanner light and primary action
-        paper: "#EEF2F7",   // form side background
-        ink: "#14233F",     // text on paper
-        mist: "#5B6B85",    // secondary text
-        line: "#CBD5E3",    // field borders
+        counter: "#1A1210", // warm near-black: brand panel, logo tile
+        signal: "#D9480F", // orange: primary action and active states
+        "signal-bright": "#F97316", // lighter orange for gradients and glow
+        "signal-soft": "#FDEBDD", // tint behind active items
+        marigold: "#FFA63D", // highlights on dark
+        paper: "#F7F5F2", // page background
+        ink: "#1D1613", // main text
+        mist: "#6B625C", // secondary text
+        line: "#E8E2DB", // borders
+        ok: "#15803D", // online / ready
+        "ok-soft": "#E3F4EA",
         danger: "#B42318",
+        // soft tile tints for the quick actions
+        tint: {
+          mint: "#E3F4EC",
+          amber: "#FDF0D5",
+          sky: "#E2EEFB",
+          rose: "#FBE6EA",
+          violet: "#ECE7FB",
+          sand: "#FDE9DC",
+        },
       },
       fontFamily: {
-        sans: ['"Archivo"', "system-ui", "sans-serif"],
+        sans: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
       },
-      keyframes: {
-        sweep: {
-          "0%": { transform: "translateX(-10%)", opacity: "0" },
-          "8%": { opacity: "1" },
-          "92%": { opacity: "1" },
-          "100%": { transform: "translateX(110%)", opacity: "0" },
-        },
-        rise: {
-          "0%": { opacity: "0", transform: "translateY(14px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
+      // One type scale for the whole app. Do not use arbitrary sizes in screens.
+      fontSize: {
+        xs: ["12px", { lineHeight: "16px" }],
+        sm: ["13px", { lineHeight: "20px" }],
+        base: ["14px", { lineHeight: "22px" }],
+        md: ["16px", { lineHeight: "24px" }],
+        lg: ["18px", { lineHeight: "26px" }],
+        xl: ["22px", { lineHeight: "28px" }],
+        "2xl": ["26px", { lineHeight: "32px" }],
+        "3xl": ["32px", { lineHeight: "38px" }],
       },
-      animation: {
-        sweep: "sweep 2.4s cubic-bezier(.6,.05,.3,1) 0.5s 1 both, sweep 2.4s cubic-bezier(.6,.05,.3,1) 9s infinite both",
-        rise: "rise .8s cubic-bezier(.2,.7,.2,1) both",
+      borderRadius: {
+        card: "16px",
+        control: "10px",
+      },
+      boxShadow: {
+        card: "0 1px 2px rgba(29,22,19,.04), 0 8px 24px -12px rgba(29,22,19,.10)",
+        lift: "0 2px 4px rgba(29,22,19,.05), 0 16px 32px -16px rgba(29,22,19,.18)",
       },
     },
   },

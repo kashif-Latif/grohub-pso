@@ -1,4 +1,5 @@
 import { SHOP_GROUPS } from "../config/shops";
+import Icon from "./Icon";
 
 /** Shop picker, grouped by business. Native select so it works on any till. */
 export default function ShopSelect({ value, onChange, id = "shop", disabled }) {
@@ -9,7 +10,7 @@ export default function ShopSelect({ value, onChange, id = "shop", disabled }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="field appearance-none pr-11"
+        className={`field appearance-none pr-10 ${value ? "" : "text-mist"}`}
         required
       >
         <option value="" disabled>
@@ -25,14 +26,9 @@ export default function ShopSelect({ value, onChange, id = "shop", disabled }) {
           </optgroup>
         ))}
       </select>
-      <svg
-        className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mist"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-      >
-        <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
-      </svg>
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-mist">
+        <Icon name="chevron" className="h-4 w-4" />
+      </span>
     </div>
   );
 }

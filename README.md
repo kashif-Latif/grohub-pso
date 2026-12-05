@@ -9,8 +9,10 @@ Built with React + Vite + Tailwind. Plain JavaScript.
 
 ## What's in this version
 - Sign-in page: shop, email and password.
-- After sign-in: a placeholder page showing the shop and a Sign out button.
-  The sale, expense and closing screens come next.
+- After sign-in: the POS frame (menu on the left, bar on top) and a home
+  screen with quick actions and this till's details.
+- The sale, returns, expense, stock and closing screens are not built yet.
+  They show in the menu with a "Soon" tag and cannot be opened.
 
 ## Deploy on Vercel (first time)
 1. Put this folder in a **new GitHub repo**, e.g. `grohub-pos`.
@@ -41,11 +43,4 @@ those shops. An account with no shops assigned yet can open any shop
 (setup phase).
 
 ## Folder layout
-```
-src/
-  pages/        Login.jsx, Till.jsx      one file per screen
-  components/   BrandPanel.jsx, ShopSelect.jsx
-  lib/          supabase.js, auth.js, session.js
-  config/       shops.js                 the 9 shops (ids match pos_shops)
-  styles/       index.css                design tokens in tailwind.config.js
-```
+See `STRUCTURE.md`.
