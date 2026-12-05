@@ -99,3 +99,29 @@ Parts shared between screens go in `src/components/`, database calls in `src/lib
 - Root Directory: leave empty (files are at the repo root)
 - Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 - Never upload a real `.env` file to GitHub
+
+
+---
+
+## v5 — full POS (data-driven)
+
+Backend is RPC-first: every `pos_*` table is read-only to the signed-in user and
+every change goes through a SECURITY DEFINER function. `src/lib/pos.js` is the one
+place that calls them.
+
+New lib:
+- `lib/pos.js` — every backend call (sale, GRN, transfer, expense, close, reports, catalog…).
+- `lib/appContext.js` — `useApp()`: session, profile, current shop, shop list, isAdmin.
+- `lib/useAsync.js` — load/loading/error/reload, ignores stale shop switches.
+- `lib/format.js` — Rs / short Rs / qty / dates.  `lib/receipt.js` — printable receipt.
+
+New components:
+- `AppShell` loads the shops (`pos_my_shops`) and renders the menu, bar and the active
+  page via `<Outlet/>`.  `Loader` (branded splash + skeletons), `Toast`, `Modal`,
+  `LineBuilder` (scan/search item picker), `ui.jsx` (Card, Stat, Pill, PageHead…).
+
+Pages (`src/pages/`): Dashboard, Sale, Sales, Stock, Receive, SendStock, Transfers,
+Products, Ledger, Expenses, DayClose, Reports — plus Login.
+
+Add a screen: create the page (use `useApp()` + `lib/pos.js`), add its `<Route>` in
+`App.jsx`, and a menu item in `src/config/nav.js`.

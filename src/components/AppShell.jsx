@@ -1,16 +1,15 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
-import { businessOf, findShop } from "../config/shops";
 import { fetchProfile } from "../lib/profile";
-import { ShopContext } from "../lib/shopContext";
+import { myShops } from "../lib/pos";
+import { AppContext } from "../lib/appContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import { Splash } from "./Loader";
+import { ErrorNote } from "./ui";
 
-const HEAD_OFFICE_ID = 13;
-
-/** True while the browser has a network connection. Tills lose internet; show it. */
 function useOnline() {
   const [online, setOnline] = useState(() => navigator.onLine);
   useEffect(() => {
@@ -26,41 +25,54 @@ function useOnline() {
   return online;
 }
 
-/**
- * The frame every signed-in screen sits in: menu on the left, bar on top, the
- * screen itself as `children`. Holds the shop context: a cashier is fixed to
- * the shop they signed in to; an admin can switch it from the sidebar.
- */
-export default function AppShell({ session, children }) {
+/** Layout + data context for every signed-in screen. Loads the profile and the
+ *  shops this login may use, then renders the menu, bar and the active page. */
+export default function AppShell({ session }) {
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
   const online = useOnline();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState(null);
-  const [shopId, setShopId] = useState(() => lastShop()?.id ?? null);
+  const [shops, setShops] = useState(null); // null = loading
+  const [error, setError] = useState("");
+  const [branchId, setBranchId] = useState(() => lastShop()?.id ?? null);
   const userId = session?.user?.id;
 
+  async function load() {
+    setError("");
+    try {
+      const [p, s] = await Promise.all([fetchProfile(userId), myShops()]);
+      setProfile(p);
+      setShops(Array.isArray(s) ? s : []);
+    } catch (e) {
+      setError(e.message || "Could not load your shops.");
+      setShops([]);
+    }
+  }
   useEffect(() => {
-    let alive = true;
-    fetchProfile(userId).then((p) => alive && setProfile(p));
-    return () => {
-      alive = false;
-    };
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  // An admin who signed in without a shop lands on Head Office; they can switch.
+  // Pick the active shop once shops are known.
   useEffect(() => {
-    if (profile?.isSuperAdmin && shopId == null) {
-      rememberShop(HEAD_OFFICE_ID);
-      setShopId(HEAD_OFFICE_ID);
-    }
-  }, [profile, shopId]);
+    if (!shops || shops.length === 0) return;
+    const has = (id) => shops.some((s) => Number(s.branch_id) === Number(id));
+    if (branchId && has(branchId)) return;
+    const ho = shops.find((s) => s.kind === "ho");
+    const pick = (lastShop()?.id && has(lastShop().id) && lastShop().id) || ho?.branch_id || shops[0].branch_id;
+    setBranchId(Number(pick));
+    rememberShop(pick);
+  }, [shops]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isSuperAdmin = profile?.isSuperAdmin === true;
-  const shop = findShop(shopId);
+  const isAdmin = profile?.isSuperAdmin === true;
+  const shop = useMemo(() => shops?.find((s) => Number(s.branch_id) === Number(branchId)) ?? null, [shops, branchId]);
+  const canSwitch = isAdmin || (shops?.length ?? 0) > 1;
 
   function setShop(id) {
     rememberShop(id);
-    setShopId(Number(id));
+    setBranchId(Number(id));
+    setMenuOpen(false);
   }
 
   async function handleSignOut() {
@@ -68,16 +80,19 @@ export default function AppShell({ session, children }) {
     navigate("/login", { replace: true });
   }
 
+  if (shops === null || (shops.length > 0 && !shop)) return <Splash label="Opening your till" />;
+
+  const ctx = { session, profile, isAdmin, shop, shops, setShop, canSwitch, reloadShops: load };
+
   return (
-    <ShopContext.Provider value={{ shop, setShop }}>
+    <AppContext.Provider value={ctx}>
       <div className="min-h-full">
         <Sidebar
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
-          shopName={shop?.name ?? "Your shop"}
-          business={shop ? businessOf(shop.id) : null}
-          isAdmin={isSuperAdmin}
-          shopId={shopId}
+          shops={shops}
+          branchId={branchId}
+          canSwitch={canSwitch}
           onShopChange={setShop}
         />
         <div className="lg:pl-[248px]">
@@ -85,13 +100,24 @@ export default function AppShell({ session, children }) {
             onMenu={() => setMenuOpen(true)}
             email={session?.user?.email}
             name={profile?.name}
-            role={isSuperAdmin ? "Super admin" : "Cashier"}
-            onSignOut={handleSignOut}
+            role={isAdmin ? "Super admin" : "Cashier"}
+            shopName={shop?.name}
             online={online}
+            onSignOut={handleSignOut}
           />
-          <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6 lg:py-7">
+            {error && !shops.length ? (
+              <ErrorNote error={error} onRetry={load} />
+            ) : shops.length === 0 ? (
+              <div className="card p-8 text-center text-mist">This login has no shop access yet. Ask Head Office to assign a shop.</div>
+            ) : (
+              <div key={location.pathname} className="page-enter">
+                <Outlet context={ctx} />
+              </div>
+            )}
+          </main>
         </div>
       </div>
-    </ShopContext.Provider>
+    </AppContext.Provider>
   );
 }

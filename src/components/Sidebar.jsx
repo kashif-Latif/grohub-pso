@@ -1,29 +1,16 @@
 import { NavLink } from "react-router-dom";
 import { NAV_GROUPS } from "../config/nav";
-import { SHOP_GROUPS } from "../config/shops";
 import Icon from "./Icon";
 import Logo from "./Logo";
 
 function Item({ item, onNavigate }) {
-  const base = "flex h-10 items-center gap-3 rounded-control px-3 text-base font-medium";
-
-  if (!item.ready) {
-    return (
-      <span className={`${base} cursor-not-allowed text-mist/70`} aria-disabled="true" title="Coming soon">
-        <Icon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-        <span className="pill bg-paper text-mist">Soon</span>
-      </span>
-    );
-  }
-
   return (
     <NavLink
       to={item.to}
-      end
+      end={item.to === "/till"}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `${base} focus-ring transition-colors ${
+        `press flex h-10 items-center gap-3 rounded-control px-3 text-base font-medium focus-ring ${
           isActive
             ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]"
             : "text-ink hover:bg-paper"
@@ -36,8 +23,7 @@ function Item({ item, onNavigate }) {
   );
 }
 
-/** The shop the admin is viewing. Only shown to super admins. */
-function ShopSwitcher({ shopId, onShopChange }) {
+function ShopSwitcher({ shops, branchId, onShopChange }) {
   return (
     <label className="block">
       <span className="eyebrow mb-1.5 flex items-center gap-1.5 px-1">
@@ -45,19 +31,15 @@ function ShopSwitcher({ shopId, onShopChange }) {
       </span>
       <div className="relative">
         <select
-          value={shopId ?? ""}
+          value={branchId ?? ""}
           onChange={(e) => onShopChange(e.target.value)}
           className="field h-10 appearance-none pr-9 text-sm font-semibold"
           aria-label="Switch shop"
         >
-          {SHOP_GROUPS.map((g) => (
-            <optgroup key={g.business} label={g.business}>
-              {g.shops.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </optgroup>
+          {shops.map((s) => (
+            <option key={s.branch_id} value={s.branch_id}>
+              {s.name}
+            </option>
           ))}
         </select>
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-mist">
@@ -68,16 +50,11 @@ function ShopSwitcher({ shopId, onShopChange }) {
   );
 }
 
-/**
- * The POS menu. Fixed on the left on a till laptop; slides in as a drawer on a
- * phone or small tablet (`open` + `onClose` come from AppShell). The footer
- * shows the fixed shop for a cashier, or a shop switcher for an admin.
- */
-export default function Sidebar({ open, onClose, shopName, business, isAdmin, shopId, onShopChange }) {
+export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onShopChange }) {
+  const current = shops.find((s) => Number(s.branch_id) === Number(branchId));
   return (
     <>
-      {open && <button type="button" aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-30 bg-ink/40 lg:hidden" />}
-
+      {open && <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-30 bg-ink/40 lg:hidden" />}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-line bg-white transition-transform duration-200 lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
@@ -85,7 +62,7 @@ export default function Sidebar({ open, onClose, shopName, business, isAdmin, sh
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4">
           <Logo />
-          <button type="button" onClick={onClose} aria-label="Close menu" className="focus-ring rounded-lg p-1.5 text-mist hover:bg-paper lg:hidden">
+          <button onClick={onClose} aria-label="Close menu" className="focus-ring rounded-lg p-1.5 text-mist hover:bg-paper lg:hidden">
             <Icon name="close" />
           </button>
         </div>
@@ -104,16 +81,16 @@ export default function Sidebar({ open, onClose, shopName, business, isAdmin, sh
         </nav>
 
         <div className="shrink-0 border-t border-line p-3">
-          {isAdmin ? (
-            <ShopSwitcher shopId={shopId} onShopChange={onShopChange} />
+          {canSwitch ? (
+            <ShopSwitcher shops={shops} branchId={branchId} onShopChange={onShopChange} />
           ) : (
             <div className="flex items-center gap-3 rounded-control bg-signal-soft px-3 py-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-signal text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-signal-bright to-signal text-white">
                 <Icon name="store" className="h-4 w-4" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-ink">{shopName}</span>
-                {business && <span className="block truncate text-xs text-mist">{business}</span>}
+                <span className="block truncate text-sm font-semibold text-ink">{current?.name ?? "Your shop"}</span>
+                <span className="block truncate text-xs text-mist">{current?.catalog}</span>
               </span>
             </div>
           )}

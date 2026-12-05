@@ -8,11 +8,20 @@ without any syncing.
 Built with React + Vite + Tailwind. Plain JavaScript.
 
 ## What's in this version
-- Sign-in page: shop, email and password.
-- After sign-in: the POS frame (menu on the left, bar on top) and a home
-  screen with quick actions and this till's details.
-- The sale, returns, expense, stock and closing screens are not built yet.
-  They show in the menu with a "Soon" tag and cannot be opened.
+Full shop POS admin, all screens live, on the same database as Karkhana:
+- **Dashboard** — today's sales for the shop + (for admins) a live all-shops table.
+- **New sale** — barcode scan / search, cart, discount, split payment, cash & change, printed receipt. Return mode too.
+- **Shop sales** — every bill for a day, tap to reprint.
+- **Shop stock** — live stock with search, value and minus-stock, plus corrections.
+- **Receive / GRN** — stock in for own-stock shops, and receiving transfers from Head Office.
+- **Send to shop** / **Transfers** — move stock between shops and receive it.
+- **Products** — add and edit the shop's product list.
+- **Stock ledger** — every movement (in, sale, transfer, correction).
+- **Expenses**, **Day closing**, **Reports** (range totals, profit, daily chart, departments, top sellers).
+Two sign-in modes (Shop and Admin), a branded loading screen, animations, and a layout that fits phone, tablet and till screens.
+
+All writes go through the database's `pos_*` functions (the tables are read-only to
+the browser), so nothing can be changed except through the same rules Karkhana uses.
 
 ## Deploy on Vercel (first time)
 1. Put this folder in a **new GitHub repo**, e.g. `grohub-pos`.

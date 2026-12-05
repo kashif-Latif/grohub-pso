@@ -1,7 +1,7 @@
 import Icon from "./Icon";
 
 /** Top bar: menu button on small screens, today's date, who is signed in, sign out. */
-export default function Topbar({ onMenu, email, name, role, onSignOut, online }) {
+export default function Topbar({ onMenu, email, name, role, shopName, onSignOut, online }) {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const initial = (name || email || "?").charAt(0).toUpperCase();
 
@@ -15,6 +15,11 @@ export default function Topbar({ onMenu, email, name, role, onSignOut, online })
         <Icon name="clock" className="h-4 w-4" />
         <span>{today}</span>
       </div>
+      {shopName && (
+        <span className="ml-1 hidden items-center gap-1.5 rounded-full bg-signal-soft px-2.5 py-1 text-sm font-semibold text-signal md:inline-flex">
+          <Icon name="store" className="h-3.5 w-3.5" /> {shopName}
+        </span>
+      )}
 
       <span
         className={`pill ml-auto gap-1.5 sm:ml-3 ${online ? "bg-ok-soft text-ok" : "bg-danger/10 text-danger"}`}

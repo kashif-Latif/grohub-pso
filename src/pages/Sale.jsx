@@ -1,0 +1,395 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useApp } from "../lib/appContext";
+import { useAsync } from "../lib/useAsync";
+import { useToast } from "../components/Toast";
+import * as pos from "../lib/pos";
+import { printReceipt } from "../lib/receipt";
+import Icon from "../components/Icon";
+import Modal from "../components/Modal";
+import { Card, PageHead, Empty, ErrorNote } from "../components/ui";
+import { Spinner } from "../components/Loader";
+import { rs, qty, num } from "../lib/format";
+
+const PAY_METHODS = [
+  { key: "cash", label: "Cash" },
+  { key: "card", label: "Card" },
+  { key: "jazzcash", label: "JazzCash" },
+  { key: "credit", label: "Credit" },
+  { key: "split", label: "Split" },
+];
+
+export default function Sale() {
+  const { shop } = useApp();
+  const toast = useToast();
+  const cat = useAsync(() => pos.catalog(shop.branch_id), [shop.branch_id]);
+  const products = cat.data || [];
+  const byBarcode = useMemo(() => {
+    const m = new Map();
+    products.forEach((p) => m.set(String(p.b), p));
+    return m;
+  }, [products]);
+
+  const [mode, setMode] = useState("sale");
+  const [cart, setCart] = useState([]); // {id,b,n,p,qty}
+  const [scan, setScan] = useState("");
+  const [query, setQuery] = useState("");
+  const [refInvoice, setRefInvoice] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [phone, setPhone] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [reason, setReason] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [split, setSplit] = useState({ cash: "", card: "", jazzcash: "", credit: "" });
+  const [received, setReceived] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const scanRef = useRef(null);
+
+  useEffect(() => {
+    setCart([]);
+    setMode("sale");
+  }, [shop.branch_id]);
+
+  const gross = cart.reduce((t, l) => t + l.p * l.qty, 0);
+  const disc = mode === "sale" ? Math.min(num(discount), gross) : 0;
+  const total = gross - disc;
+
+  function addProduct(p) {
+    if (!p) return;
+    setCart((c) => {
+      const i = c.findIndex((l) => l.id === p.id);
+      if (i >= 0) {
+        const n = [...c];
+        n[i] = { ...n[i], qty: n[i].qty + 1 };
+        return n;
+      }
+      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), qty: 1 }];
+    });
+  }
+  function onScan(e) {
+    e.preventDefault();
+    const code = scan.trim();
+    if (!code) return;
+    const p = byBarcode.get(code);
+    if (p) {
+      addProduct(p);
+      setScan("");
+    } else {
+      toast({ type: "error", text: `No item with barcode ${code}` });
+    }
+    scanRef.current?.focus();
+  }
+  const setLineQty = (id, q) => setCart((c) => c.map((l) => (l.id === id ? { ...l, qty: Math.max(0, q) } : l)).filter((l) => l.qty > 0));
+  const remove = (id) => setCart((c) => c.filter((l) => l.id !== id));
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return products.filter((p) => p.n.toLowerCase().includes(q) || String(p.b).includes(q)).slice(0, 24);
+  }, [query, products]);
+
+  async function submit() {
+    if (cart.length === 0) return toast({ type: "error", text: "Scan at least one item" });
+    if (mode === "return") {
+      if (!refInvoice.trim()) return toast({ type: "error", text: "Enter the original bill number" });
+      if (!reason.trim()) return toast({ type: "error", text: "Write the reason for the return" });
+    } else {
+      if (disc > 0 && !reason.trim()) return toast({ type: "error", text: "Write the reason for the discount" });
+      if (method === "credit" && !customer.trim()) return toast({ type: "error", text: "Credit needs the customer name" });
+    }
+
+    let pay = {};
+    if (mode === "sale") {
+      if (method === "split") pay = { cash: num(split.cash), card: num(split.card), jazzcash: num(split.jazzcash), credit: num(split.credit) };
+      else pay = { [method]: total };
+      if (method === "credit" && !customer.trim()) return;
+    }
+
+    const payload = {
+      branch_id: shop.branch_id,
+      kind: mode,
+      ref_invoice: mode === "return" ? refInvoice.trim() : undefined,
+      discount: mode === "sale" ? num(discount) : 0,
+      discount_reason: reason.trim() || undefined,
+      customer_name: customer.trim() || undefined,
+      customer_phone: phone.trim() || undefined,
+      client_id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()),
+      cash_received: method === "cash" && received ? num(received) : undefined,
+      pay,
+      lines: cart.map((l) => ({ product_id: l.id, qty: l.qty, discount: 0 })),
+    };
+
+    setBusy(true);
+    try {
+      const r = await pos.completeSale(payload);
+      setReceipt(r);
+      toast({ type: "ok", text: `${mode === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
+      resetCart();
+      cat.reload();
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  function resetCart() {
+    setCart([]);
+    setDiscount("");
+    setReason("");
+    setCustomer("");
+    setPhone("");
+    setReceived("");
+    setSplit({ cash: "", card: "", jazzcash: "", credit: "" });
+    setRefInvoice("");
+    setMethod("cash");
+    setTimeout(() => scanRef.current?.focus(), 50);
+  }
+
+  if (cat.error) return <ErrorNote error={cat.error} onRetry={cat.reload} />;
+
+  return (
+    <>
+      <PageHead title={mode === "return" ? "Return / refund" : "New sale"} subtitle={`${shop.name} · scan or search to add items`}>
+        <div className="inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
+          {["sale", "return"].map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={`focus-ring h-9 rounded-[7px] px-4 text-sm font-semibold capitalize transition-colors ${
+                mode === m ? "bg-white text-ink shadow-card" : "text-mist"
+              }`}
+            >
+              {m === "sale" ? "Sale" : "Return"}
+            </button>
+          ))}
+        </div>
+      </PageHead>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_minmax(360px,420px)]">
+        {/* Left: scan + search */}
+        <div className="space-y-4">
+          {mode === "return" && (
+            <Card>
+              <label className="label">Original bill number</label>
+              <input className="field" placeholder="e.g. 000123" value={refInvoice} onChange={(e) => setRefInvoice(e.target.value)} />
+            </Card>
+          )}
+          <Card>
+            <form onSubmit={onScan} className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
+                  <Icon name="barcode" />
+                </span>
+                <input
+                  ref={scanRef}
+                  autoFocus
+                  className="field pl-10"
+                  placeholder="Scan barcode, then Enter"
+                  value={scan}
+                  onChange={(e) => setScan(e.target.value)}
+                  inputMode="numeric"
+                />
+              </div>
+              <button className="btn-primary focus-ring px-4" type="submit">
+                Add
+              </button>
+            </form>
+            <div className="relative mt-3">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
+                <Icon name="search" className="h-4 w-4" />
+              </span>
+              <input className="field pl-10" placeholder="Search by name or barcode" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+
+            {cat.loading ? (
+              <Spinner label="Loading products" />
+            ) : query && results.length === 0 ? (
+              <p className="py-6 text-center text-sm text-mist">No matching item.</p>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {results.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => addProduct(p)}
+                    className="press flex items-center justify-between gap-2 rounded-control border border-line bg-white px-3 py-2.5 text-left hover:border-signal/50 focus-ring"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-base font-semibold text-ink">{p.n}</span>
+                      <span className="block truncate text-xs text-mist">
+                        {p.b} · stock {qty(p.q)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-base font-bold text-signal">{rs(p.p)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Right: cart + pay */}
+        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <Card className="!p-0">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <h3 className="text-md font-bold text-ink">Cart</h3>
+              {cart.length > 0 && (
+                <button onClick={resetCart} className="text-sm font-semibold text-danger hover:underline">
+                  Clear
+                </button>
+              )}
+            </div>
+            {cart.length === 0 ? (
+              <Empty icon="cart" title="No items yet" hint="Scan a barcode to start" />
+            ) : (
+              <ul className="max-h-[42vh] divide-y divide-line overflow-y-auto">
+                {cart.map((l) => (
+                  <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base font-semibold text-ink">{l.n}</p>
+                      <p className="truncate text-xs text-mist">
+                        {rs(l.p)} · {l.b}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button onClick={() => setLineQty(l.id, l.qty - 1)} className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper">
+                        <Icon name="minus" className="h-4 w-4" />
+                      </button>
+                      <input
+                        className="h-8 w-12 rounded-lg border border-line text-center text-base tnum"
+                        value={l.qty}
+                        onChange={(e) => setLineQty(l.id, num(e.target.value))}
+                        inputMode="numeric"
+                      />
+                      <button onClick={() => setLineQty(l.id, l.qty + 1)} className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper">
+                        <Icon name="plus" className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <span className="w-20 shrink-0 text-right text-base font-bold tnum text-ink">{rs(l.p * l.qty)}</span>
+                    <button onClick={() => remove(l.id)} className="text-mist hover:text-danger">
+                      <Icon name="trash" className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card className="space-y-3">
+            {mode === "sale" && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label">Discount (Rs)</label>
+                  <input className="field" inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+                </div>
+                <div>
+                  <label className="label">Customer</label>
+                  <input className="field" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Optional" />
+                </div>
+              </div>
+            )}
+            {(mode === "return" || disc > 0) && (
+              <div>
+                <label className="label">{mode === "return" ? "Reason for return" : "Reason for discount"}</label>
+                <input className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Required" />
+              </div>
+            )}
+
+            {mode === "sale" && (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {PAY_METHODS.map((m) => (
+                    <button
+                      key={m.key}
+                      onClick={() => setMethod(m.key)}
+                      className={`h-9 rounded-control px-3 text-sm font-semibold focus-ring ${
+                        method === m.key ? "bg-signal text-white" : "border border-line bg-white text-ink hover:bg-paper"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {method === "cash" && (
+                  <div>
+                    <label className="label">Cash received</label>
+                    <input className="field" inputMode="numeric" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={rs(total)} />
+                    {num(received) > total && <p className="mt-1 text-sm font-semibold text-ok">Change {rs(num(received) - total)}</p>}
+                  </div>
+                )}
+                {method === "split" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {["cash", "card", "jazzcash", "credit"].map((k) => (
+                      <div key={k}>
+                        <label className="label capitalize">{k}</label>
+                        <input className="field" inputMode="numeric" value={split[k]} onChange={(e) => setSplit((s) => ({ ...s, [k]: e.target.value }))} placeholder="0" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="space-y-1 border-t border-line pt-3 text-base">
+              <div className="flex justify-between text-mist">
+                <span>Gross</span>
+                <span className="tnum">{rs(gross)}</span>
+              </div>
+              {disc > 0 && (
+                <div className="flex justify-between text-mist">
+                  <span>Discount</span>
+                  <span className="tnum">-{rs(disc)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-xl font-extrabold text-ink">
+                <span>{mode === "return" ? "Refund" : "Total"}</span>
+                <span className="tnum">{rs(total)}</span>
+              </div>
+            </div>
+
+            <button onClick={submit} disabled={busy || cart.length === 0} className={`focus-ring w-full ${mode === "return" ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
+              {busy ? "Saving…" : mode === "return" ? `Refund ${rs(total)}` : `Charge ${rs(total)}`}
+            </button>
+          </Card>
+        </div>
+      </div>
+
+      <Modal
+        open={!!receipt}
+        onClose={() => setReceipt(null)}
+        title={`${receipt?.kind === "return" ? "Return" : "Sale"} ${receipt?.invoice_no || ""}`}
+        footer={
+          <div className="flex gap-2">
+            <button onClick={() => printReceipt(receipt)} className="btn-quiet focus-ring flex-1">
+              <Icon name="print" className="h-4 w-4" /> Print
+            </button>
+            <button onClick={() => setReceipt(null)} className="btn-primary focus-ring flex-1">
+              New sale
+            </button>
+          </div>
+        }
+      >
+        {receipt && (
+          <div className="text-base">
+            <ul className="divide-y divide-line">
+              {(receipt.lines || []).map((l) => (
+                <li key={l.id} className="flex justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-ink">{l.name}</span>
+                    <span className="text-xs text-mist">
+                      {qty(l.qty)} × {rs(l.price)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-bold tnum text-ink">{rs(l.net)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex justify-between border-t border-line pt-3 text-lg font-extrabold text-ink">
+              <span>{receipt.kind === "return" ? "Refund" : "Total"}</span>
+              <span className="tnum">{rs(receipt.net)}</span>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

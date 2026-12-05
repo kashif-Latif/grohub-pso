@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { supabase } from "./lib/supabase";
+import { Splash } from "./components/Loader";
+import AppShell from "./components/AppShell";
 import Login from "./pages/Login";
-import Till from "./pages/Till";
+import Dashboard from "./pages/Dashboard";
+import Sale from "./pages/Sale";
+import Sales from "./pages/Sales";
+import Stock from "./pages/Stock";
+import Receive from "./pages/Receive";
+import SendStock from "./pages/SendStock";
+import Transfers from "./pages/Transfers";
+import Products from "./pages/Products";
+import Ledger from "./pages/Ledger";
+import Expenses from "./pages/Expenses";
+import DayClose from "./pages/DayClose";
+import Reports from "./pages/Reports";
 
 export default function App() {
-  // undefined = still checking, null = signed out
   const [session, setSession] = useState(undefined);
 
   useEffect(() => {
@@ -14,18 +26,29 @@ export default function App() {
       return;
     }
     supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s ?? null));
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  if (session === undefined) {
-    return <div className="min-h-full bg-paper" aria-busy="true" />;
-  }
+  if (session === undefined) return <Splash label="Starting" />;
 
   return (
     <Routes>
       <Route path="/login" element={session ? <Navigate to="/till" replace /> : <Login />} />
-      <Route path="/till" element={session ? <Till session={session} /> : <Navigate to="/login" replace />} />
+      <Route path="/till" element={session ? <AppShell session={session} /> : <Navigate to="/login" replace />}>
+        <Route index element={<Dashboard />} />
+        <Route path="sale" element={<Sale />} />
+        <Route path="sales" element={<Sales />} />
+        <Route path="stock" element={<Stock />} />
+        <Route path="receive" element={<Receive />} />
+        <Route path="send" element={<SendStock />} />
+        <Route path="transfers" element={<Transfers />} />
+        <Route path="products" element={<Products />} />
+        <Route path="ledger" element={<Ledger />} />
+        <Route path="expenses" element={<Expenses />} />
+        <Route path="closing" element={<DayClose />} />
+        <Route path="reports" element={<Reports />} />
+      </Route>
       <Route path="*" element={<Navigate to={session ? "/till" : "/login"} replace />} />
     </Routes>
   );

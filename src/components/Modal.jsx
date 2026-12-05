@@ -1,0 +1,29 @@
+import { useEffect } from "react";
+import Icon from "./Icon";
+
+/** Centered dialog on desktop, bottom sheet on phones. */
+export default function Modal({ open, onClose, title, children, footer, wide = false }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && onClose?.();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      <button aria-label="Close" onClick={onClose} className="modal-backdrop absolute inset-0 bg-ink/45" />
+      <div className={`modal-panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-lift sm:rounded-2xl ${wide ? "sm:max-w-[760px]" : "sm:max-w-[460px]"}`}>
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h3 className="text-md font-bold text-ink">{title}</h3>
+          <button onClick={onClose} aria-label="Close" className="focus-ring rounded-lg p-1.5 text-mist hover:bg-paper">
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="border-t border-line px-5 py-3.5">{footer}</div>}
+      </div>
+    </div>
+  );
+}

@@ -1,45 +1,43 @@
 /**
- * The POS menu and the quick actions on the home screen, in one place.
- *
- * `ready: false` means the screen is not built yet: it shows a "Soon" tag and
- * cannot be opened. When a screen ships, add its route in App.jsx and set
- * `ready: true` here. Nothing else needs to change.
+ * The POS menu and the home quick actions, in one place. Every screen here is
+ * built; add a new one by adding a route in App.jsx and an item here.
  */
 export const NAV_GROUPS = [
   {
     label: "Till",
     items: [
-      { key: "home", label: "Home", icon: "home", to: "/till", ready: true },
-      { key: "sale", label: "New sale", icon: "cart", to: "/till/sale", ready: false },
-      { key: "returns", label: "Returns", icon: "return", to: "/till/returns", ready: false },
-    ],
-  },
-  {
-    label: "Money",
-    items: [
-      { key: "expenses", label: "Expenses", icon: "wallet", to: "/till/expenses", ready: false },
-      { key: "closing", label: "Day closing", icon: "lock", to: "/till/closing", ready: false },
+      { key: "home", label: "Dashboard", icon: "home", to: "/till" },
+      { key: "sale", label: "New sale", icon: "cart", to: "/till/sale" },
+      { key: "sales", label: "Shop sales", icon: "ledger", to: "/till/sales" },
     ],
   },
   {
     label: "Stock",
     items: [
-      { key: "stock", label: "Shop stock", icon: "box", to: "/till/stock", ready: false },
-      { key: "receive", label: "Receive stock", icon: "receive", to: "/till/receive", ready: false },
+      { key: "stock", label: "Shop stock", icon: "box", to: "/till/stock" },
+      { key: "receive", label: "Receive / GRN", icon: "receive", to: "/till/receive" },
+      { key: "send", label: "Send to shop", icon: "send", to: "/till/send" },
+      { key: "transfers", label: "Transfers", icon: "truck", to: "/till/transfers" },
+      { key: "products", label: "Products", icon: "tag", to: "/till/products" },
+      { key: "ledger", label: "Stock ledger", icon: "grid", to: "/till/ledger" },
     ],
   },
   {
-    label: "Reports",
-    items: [{ key: "reports", label: "Sales reports", icon: "chart", to: "/till/reports", ready: false }],
+    label: "Money",
+    items: [
+      { key: "expenses", label: "Expenses", icon: "wallet", to: "/till/expenses" },
+      { key: "closing", label: "Day closing", icon: "lock", to: "/till/closing" },
+      { key: "reports", label: "Reports", icon: "chart", to: "/till/reports" },
+    ],
   },
 ];
 
-/** Tiles on the home screen. `tint` is a colour from tailwind.config.js. */
+/** Tiles on the dashboard. */
 export const QUICK_ACTIONS = [
-  { key: "sale", title: "New sale", hint: "Scan and bill", icon: "cart", tint: "bg-tint-mint", chip: "bg-[#1F9D6B]", to: "/till/sale", ready: false },
-  { key: "returns", title: "Return", hint: "Refund or exchange", icon: "return", tint: "bg-tint-rose", chip: "bg-[#C2415B]", to: "/till/returns", ready: false },
-  { key: "expenses", title: "Add expense", hint: "Cash out of the till", icon: "wallet", tint: "bg-tint-amber", chip: "bg-[#C77F12]", to: "/till/expenses", ready: false },
-  { key: "stock", title: "Shop stock", hint: "Check an article", icon: "box", tint: "bg-tint-sky", chip: "bg-[#2B6CB0]", to: "/till/stock", ready: false },
-  { key: "receive", title: "Receive stock", hint: "From Head Office", icon: "receive", tint: "bg-tint-violet", chip: "bg-[#6B4FC8]", to: "/till/receive", ready: false },
-  { key: "closing", title: "Day closing", hint: "Count and close", icon: "lock", tint: "bg-tint-sand", chip: "bg-signal", to: "/till/closing", ready: false },
+  { key: "sale", title: "New sale", hint: "Scan & bill", icon: "cart", tint: "bg-tint-amber", chip: "bg-gradient-to-br from-signal-bright to-signal", to: "/till/sale" },
+  { key: "sales", title: "Shop sales", hint: "Today's bills", icon: "ledger", tint: "bg-tint-sky", chip: "bg-[#2B6CB0]", to: "/till/sales" },
+  { key: "stock", title: "Shop stock", hint: "Check an article", icon: "box", tint: "bg-tint-mint", chip: "bg-[#1F9D6B]", to: "/till/stock" },
+  { key: "receive", title: "Receive / GRN", hint: "Stock in", icon: "receive", tint: "bg-tint-violet", chip: "bg-[#6B4FC8]", to: "/till/receive" },
+  { key: "expenses", title: "Add expense", hint: "Cash out", icon: "wallet", tint: "bg-tint-rose", chip: "bg-[#C2415B]", to: "/till/expenses" },
+  { key: "closing", title: "Day closing", hint: "Count & close", icon: "lock", tint: "bg-tint-sand", chip: "bg-gradient-to-br from-signal-bright to-signal", to: "/till/closing" },
 ];
