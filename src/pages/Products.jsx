@@ -20,11 +20,12 @@ export default function Products() {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const shown = useMemo(() => {
+  const CAP = 500;
+  const matched = useMemo(() => {
     const s = query.trim().toLowerCase();
-    const list = s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s)) : items;
-    return list.slice(0, 400);
+    return s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s)) : items;
   }, [query, items]);
+  const shown = matched.slice(0, CAP);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -71,6 +72,14 @@ export default function Products() {
         </span>
         <input className="field pl-10" placeholder="Search name or barcode" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
+
+      {!q.loading && !q.error && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <Pill tone="signal">{items.length.toLocaleString("en-PK")} products in {shop.catalog}</Pill>
+          {query && <Pill tone="plain">{matched.length.toLocaleString("en-PK")} match “{query}”</Pill>}
+          {matched.length > CAP && <span className="text-xs text-mist">Showing first {CAP} — search by name or barcode to find the rest.</span>}
+        </div>
+      )}
 
       {q.error ? (
         <ErrorNote error={q.error} onRetry={q.reload} />
