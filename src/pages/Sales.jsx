@@ -77,7 +77,7 @@ export default function Sales() {
                     </td>
                     <td className="px-4 py-3 text-mist">{timeOf(r.sold_at)}</td>
                     <td className="px-4 py-3 text-mist">{r.customer_name || "—"}</td>
-                    <td className="px-4 py-3 text-right tnum">{qty(Math.abs(r.items))}</td>
+                    <td className={`px-4 py-3 text-right tnum ${+r.items < 0 ? "text-danger" : "text-ink"}`}>{qty(r.items)}</td>
                     <td className={`px-4 py-3 text-right font-semibold tnum ${+r.net < 0 ? "text-danger" : "text-ink"}`}>{rs(r.net)}</td>
                     <td className="px-4 py-3 text-right">{payLabel(r)}</td>
                   </tr>
