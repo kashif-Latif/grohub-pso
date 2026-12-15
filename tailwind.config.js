@@ -1,32 +1,37 @@
 /**
- * Grohub POS design tokens — "Ember" theme.
- * Orange on warm paper, with a near-black brand panel. Kept separate from Karkhana on purpose.
+ * Grohub POS design tokens — "Prism" theme (crafted crystal).
+ *
+ * A cut-crystal look: an obsidian–sapphire brand panel, a violet→azure→aqua
+ * prism gradient for primary actions, cool glass surfaces and faceted sheen.
+ * Token KEYS are unchanged from the old "Ember" theme on purpose, so every
+ * screen and component picks up the new look with no markup changes.
+ * Kept separate from Karkhana.
  */
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       colors: {
-        counter: "#1A1210", // warm near-black: brand panel, logo tile
-        signal: "#D9480F", // orange: primary action and active states
-        "signal-bright": "#F97316", // lighter orange for gradients and glow
-        "signal-soft": "#FDEBDD", // tint behind active items
-        marigold: "#FFA63D", // highlights on dark
-        paper: "#F7F5F2", // page background
-        ink: "#1D1613", // main text
-        mist: "#6B625C", // secondary text
-        line: "#E8E2DB", // borders
-        ok: "#15803D", // online / ready
-        "ok-soft": "#E3F4EA",
-        danger: "#B42318",
-        // soft tile tints for the quick actions
+        counter: "#0C1226", // deep obsidian–sapphire: brand panel, sidebar, logo tile
+        signal: "#5B45E0", // amethyst-indigo: primary action and active states
+        "signal-bright": "#7C5CFF", // brighter violet for gradients and glow
+        "signal-soft": "#ECE9FF", // violet tint behind active items
+        marigold: "#4DE6D0", // aqua crystal highlight on dark (prism counter-accent)
+        paper: "#F4F6FC", // cool near-white page background
+        ink: "#141A2E", // main text (deep cool ink)
+        mist: "#69728F", // secondary text (cool grey)
+        line: "#E4E8F3", // borders (cool light)
+        ok: "#0F9D74", // online / ready (emerald-teal)
+        "ok-soft": "#DCF4EC",
+        danger: "#E11D48", // ruby/rose
+        // soft jewel tints for the quick actions
         tint: {
-          mint: "#E3F4EC",
-          amber: "#FDF0D5",
-          sky: "#E2EEFB",
-          rose: "#FBE6EA",
-          violet: "#ECE7FB",
-          sand: "#FDE9DC",
+          mint: "#D7F4EC", // aquamarine
+          amber: "#FBECCF", // citrine
+          sky: "#DEE9FE", // sapphire
+          rose: "#FBE1EC", // rose quartz
+          violet: "#E9E4FF", // amethyst
+          sand: "#E4EAF6", // moonstone
         },
       },
       fontFamily: {
@@ -44,12 +49,13 @@ export default {
         "3xl": ["32px", { lineHeight: "38px" }],
       },
       borderRadius: {
-        card: "16px",
-        control: "10px",
+        card: "18px",
+        control: "11px",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(29,22,19,.04), 0 8px 24px -12px rgba(29,22,19,.10)",
-        lift: "0 2px 4px rgba(29,22,19,.05), 0 16px 32px -16px rgba(29,22,19,.18)",
+        // cool, glassy shadows with a faint violet lift
+        card: "0 1px 2px rgba(20,26,46,.04), 0 10px 30px -14px rgba(20,26,46,.14)",
+        lift: "0 2px 6px rgba(20,26,46,.06), 0 22px 44px -18px rgba(91,69,224,.26)",
       },
     },
   },

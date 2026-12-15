@@ -34,7 +34,7 @@ export function Stat({ label, value, sub, icon, tone = "ink" }) {
   return (
     <div className="card rise flex items-center gap-3.5 p-4">
       {icon && (
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
+        <span className={`facet flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
           <Icon name={icon} />
         </span>
       )}

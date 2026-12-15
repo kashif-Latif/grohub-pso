@@ -1,10 +1,10 @@
 import Icon from "./Icon";
 
-/** Full-screen branded splash: barcode mark with a marigold scan line. */
+/** Full-screen branded splash: crystal barcode mark with a prism scan line. */
 export function Splash({ label = "Loading" }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-5 bg-counter text-white">
-      <div className="brand-splash relative flex h-20 w-20 items-center justify-center rounded-[20px] bg-gradient-to-br from-signal-bright to-signal shadow-lift">
+      <div className="brand-splash facet relative flex h-20 w-20 items-center justify-center rounded-[20px] bg-gradient-to-br from-signal-bright to-signal shadow-lift">
         <Icon name="barcode" className="h-10 w-10 text-white" />
         <span className="splash-scan" />
       </div>

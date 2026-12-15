@@ -5,7 +5,7 @@ import Icon from "./Icon";
 export default function QuickAction({ action }) {
   const body = (
     <>
-      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-card ${action.chip}`}>
+      <span className={`facet flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-card ${action.chip}`}>
         <Icon name={action.icon} />
       </span>
       <span className="mt-4 block text-md font-bold text-ink">{action.title}</span>

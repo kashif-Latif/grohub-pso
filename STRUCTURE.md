@@ -16,7 +16,7 @@ grohub-pos  (repo root)
 ├── vercel.json           SPA rewrite so refreshing /till does not 404
 ├── vite.config.js        Vite + React plugin
 ├── public/
-│   └── favicon.svg       Barcode icon with marigold scan line
+│   └── favicon.svg       Crystal barcode mark (prism gradient)
 └── src/
     ├── main.jsx          App entry, wraps App in the router
     ├── App.jsx           Routes (/login, /till) and session handling
@@ -25,7 +25,7 @@ grohub-pos  (repo root)
     │   ├── Sidebar.jsx      Left menu (drawer on phones), shop badge at the bottom
     │   ├── Topbar.jsx       Date, online status, cashier, sign out
     │   ├── QuickAction.jsx  One tile on the home screen
-    │   ├── BrandPanel.jsx   Sign-in brand panel: mirrored name + scanner beam
+    │   ├── BrandPanel.jsx   Sign-in brand panel: mirrored name + prism beam + shards
     │   ├── ShopSelect.jsx   Shop dropdown grouped by TopShop / Fashion Collection / Office
     │   ├── Logo.jsx         Barcode mark + "Grohub POS"
     │   └── Icon.jsx         Inline stroke icons (no icon library)
@@ -44,26 +44,35 @@ grohub-pos  (repo root)
         └── index.css        Shared classes: .card .field .label .btn-primary .btn-quiet .pill .eyebrow
 ```
 
-## Theme ("Ember")
+## Theme ("Prism" — crafted crystal)
 
 All in `tailwind.config.js`. Screens use these names, never raw hex or pixel sizes.
+Token **keys are unchanged** from the old "Ember" theme, so every screen inherits
+the crystal look with no markup changes — only the values changed.
 
 | Token | Value | Use |
 |---|---|---|
-| `counter` | `#1A1210` | Warm near-black: sign-in brand panel, avatar |
-| `signal` / `signal-bright` / `signal-soft` | `#D9480F` / `#F97316` / `#FDEBDD` | Orange: primary buttons, active menu item, tints |
-| `marigold` | `#FFA63D` | Highlights on dark |
-| `paper` | `#F7F5F2` | Page background |
-| `ink` / `mist` / `line` | `#1D1613` / `#6B625C` / `#E8E2DB` | Text, secondary text, borders |
-| `ok` / `ok-soft` | `#15803D` / `#E3F4EA` | Online and Ready tags |
-| `tint-*` | mint, amber, sky, rose, violet, sand | Quick-action tiles |
+| `counter` | `#0C1226` | Obsidian–sapphire: sign-in brand panel, sidebar badge, avatar |
+| `signal` / `signal-bright` / `signal-soft` | `#5B45E0` / `#7C5CFF` / `#ECE9FF` | Amethyst-violet: primary buttons, active menu item, tints |
+| `marigold` | `#4DE6D0` | Aqua crystal highlight on dark (the "POS" accent, prism beam) |
+| `paper` | `#F4F6FC` | Cool near-white page background |
+| `ink` / `mist` / `line` | `#141A2E` / `#69728F` / `#E4E8F3` | Text, secondary text, borders |
+| `ok` / `ok-soft` | `#0F9D74` / `#DCF4EC` | Online and Ready tags (emerald-teal) |
+| `danger` | `#E11D48` | Ruby: voids, errors |
+| `tint-*` | mint, amber, sky, rose, violet, sand (jewel tints) | Quick-action tiles |
+
+Primary actions use a violet→azure→aqua **prism gradient** (`from-signal-bright
+to-signal`). Two CSS helpers in `styles/index.css` add the crystal feel cheaply
+(GPU-only, no libraries): `.facet` paints a cut-glass sheen on coloured chips, and
+`.glass` / `.glass-dark` give frosted translucent panels. The sign-in wordmark is a
+prism gradient, and a `.shards` layer puts faint faceted light behind it.
 
 Type scale: `text-xs` 12, `text-sm` 13, `text-base` 14, `text-md` 16, `text-lg` 18,
 `text-xl` 22, `text-2xl` 26, `text-3xl` 32. Controls are 44px high (`.field`, `.btn-*`).
 
 The sign-in wordmark is the one exception: `.wordmark` in `index.css` sizes itself
 from the panel width (`clamp(2.25rem, 12.5cqw, 5.5rem)`), so it scales with the
-screen and never overflows. Its animations (word rise, mirror, scanner beam) are
+screen and never overflows. Its animations (word rise, mirror, prism beam) are
 also in `index.css` and switch off for people who ask for reduced motion.
 
 ## Two sign-in modes

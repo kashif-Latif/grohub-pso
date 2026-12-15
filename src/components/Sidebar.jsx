@@ -12,7 +12,7 @@ function Item({ item, onNavigate }) {
       className={({ isActive }) =>
         `press flex h-10 items-center gap-3 rounded-control px-3 text-base font-medium focus-ring ${
           isActive
-            ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]"
+            ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-white shadow-[0_6px_16px_-8px_rgba(91,69,224,.7)]"
             : "text-ink hover:bg-paper"
         }`
       }
@@ -85,7 +85,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
             <ShopSwitcher shops={shops} branchId={branchId} onShopChange={onShopChange} />
           ) : (
             <div className="flex items-center gap-3 rounded-control bg-signal-soft px-3 py-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-signal-bright to-signal text-white">
+              <span className="facet flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-signal-bright to-signal text-white">
                 <Icon name="store" className="h-4 w-4" />
               </span>
               <span className="min-w-0">
