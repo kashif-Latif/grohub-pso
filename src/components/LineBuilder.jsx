@@ -3,6 +3,7 @@ import Icon from "./Icon";
 import { useToast } from "./Toast";
 import { rs, qty, num } from "../lib/format";
 import { Empty } from "./ui";
+import { buildIndex, searchProducts, suggest } from "../lib/search";
 
 /**
  * Pick products into a line list by scanning or searching. `variant`:
@@ -13,15 +14,18 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
   const toast = useToast();
   const [scan, setScan] = useState("");
   const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
   const scanRef = useRef(null);
   const byBarcode = useMemo(() => {
     const m = new Map();
     products.forEach((p) => m.set(String(p.b), p));
     return m;
   }, [products]);
+  const index = useMemo(() => buildIndex(products), [products]);
 
   function add(p) {
     if (!p) return;
+    setSuggestions([]);
     setLines((ls) => {
       const i = ls.findIndex((l) => l.id === p.id);
       if (i >= 0) {
@@ -40,7 +44,11 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
     if (p) {
       add(p);
       setScan("");
-    } else toast({ type: "error", text: `No item with barcode ${code}` });
+    } else {
+      const sugg = suggest(index, code, 4);
+      setSuggestions(sugg);
+      if (sugg.length === 0) toast({ type: "error", text: `No item matching "${code}"` });
+    }
     scanRef.current?.focus();
   }
   const setField = (id, k, v) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)));
@@ -48,10 +56,9 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
   const remove = (id) => setLines((ls) => ls.filter((l) => l.id !== id));
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return products.filter((p) => p.n.toLowerCase().includes(q) || String(p.b).includes(q)).slice(0, 16);
-  }, [query, products]);
+    if (!query.trim()) return [];
+    return searchProducts(index, query, { limit: 16 });
+  }, [query, index]);
 
   return (
     <div className="space-y-3">
@@ -64,11 +71,37 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
         </div>
         <button className="btn-primary focus-ring px-4" type="submit">Add</button>
       </form>
+      {suggestions.length > 0 && (
+        <div className="rounded-control border border-signal/30 bg-signal-soft/60 p-2.5">
+          <p className="mb-1.5 flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-signal">
+            <Icon name="search" className="h-3.5 w-3.5" /> Did you mean…
+          </p>
+          <div className="flex flex-col gap-1.5">
+            {suggestions.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => {
+                  add(p);
+                  setScan("");
+                  scanRef.current?.focus();
+                }}
+                className="press flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-left hover:border-signal/50 focus-ring"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-base font-semibold text-ink">{p.n}</span>
+                  <span className="block truncate text-xs text-mist">{p.b} · stock {qty(p.q)}</span>
+                </span>
+                <Icon name="plus" className="h-4 w-4 shrink-0 text-signal" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
           <Icon name="search" className="h-4 w-4" />
         </span>
-        <input className="field pl-10" placeholder="Search to add" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="field pl-10" placeholder="Search by name or number — typos OK" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {results.length > 0 && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

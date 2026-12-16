@@ -170,7 +170,7 @@ export default function Products() {
                 <input className="field" inputMode="numeric" value={form.commission} onChange={(e) => set("commission", e.target.value)} />
               </div>
               <label className="flex items-end gap-2 pb-2.5">
-                <input type="checkbox" className="h-4 w-4 accent-[#5B45E0]" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 accent-[#D9480F]" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
                 <span className="text-base text-ink">Active (shown on till)</span>
               </label>
             </div>

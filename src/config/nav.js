@@ -35,9 +35,9 @@ export const NAV_GROUPS = [
 /** Tiles on the dashboard. */
 export const QUICK_ACTIONS = [
   { key: "sale", title: "New sale", hint: "Scan & bill", icon: "cart", tint: "bg-tint-amber", chip: "bg-gradient-to-br from-signal-bright to-signal", to: "/till/sale" },
-  { key: "sales", title: "Shop sales", hint: "Today's bills", icon: "ledger", tint: "bg-tint-sky", chip: "bg-[#3B6FE0]", to: "/till/sales" },
-  { key: "stock", title: "Shop stock", hint: "Check an article", icon: "box", tint: "bg-tint-mint", chip: "bg-[#0F9D74]", to: "/till/stock" },
-  { key: "receive", title: "Receive / GRN", hint: "Stock in", icon: "receive", tint: "bg-tint-violet", chip: "bg-[#5B45E0]", to: "/till/receive" },
-  { key: "expenses", title: "Add expense", hint: "Cash out", icon: "wallet", tint: "bg-tint-rose", chip: "bg-[#D6305C]", to: "/till/expenses" },
+  { key: "sales", title: "Shop sales", hint: "Today's bills", icon: "ledger", tint: "bg-tint-sky", chip: "bg-[#2B6CB0]", to: "/till/sales" },
+  { key: "stock", title: "Shop stock", hint: "Check an article", icon: "box", tint: "bg-tint-mint", chip: "bg-[#1F9D6B]", to: "/till/stock" },
+  { key: "receive", title: "Receive / GRN", hint: "Stock in", icon: "receive", tint: "bg-tint-violet", chip: "bg-[#6B4FC8]", to: "/till/receive" },
+  { key: "expenses", title: "Add expense", hint: "Cash out", icon: "wallet", tint: "bg-tint-rose", chip: "bg-[#C2415B]", to: "/till/expenses" },
   { key: "closing", title: "Day closing", hint: "Count & close", icon: "lock", tint: "bg-tint-sand", chip: "bg-gradient-to-br from-signal-bright to-signal", to: "/till/closing" },
 ];

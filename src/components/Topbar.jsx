@@ -6,7 +6,7 @@ export default function Topbar({ onMenu, email, name, role, shopName, onSignOut,
   const initial = (name || email || "?").charAt(0).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/90 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/50 bg-white/60 px-4 backdrop-blur-xl sm:px-6">
       <button type="button" onClick={onMenu} aria-label="Open menu" className="focus-ring rounded-lg p-2 text-ink hover:bg-paper lg:hidden">
         <Icon name="menu" />
       </button>

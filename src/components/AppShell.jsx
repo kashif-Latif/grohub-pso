@@ -86,7 +86,12 @@ export default function AppShell({ session }) {
 
   return (
     <AppContext.Provider value={ctx}>
-      <div className="min-h-full">
+      <div className="relative min-h-full">
+        <div className="aurora" aria-hidden="true">
+          <span className="blob blob-a" />
+          <span className="blob blob-b" />
+          <span className="blob blob-c" />
+        </div>
         <Sidebar
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
@@ -95,7 +100,7 @@ export default function AppShell({ session }) {
           canSwitch={canSwitch}
           onShopChange={setShop}
         />
-        <div className="lg:pl-[248px]">
+        <div className="relative z-10 lg:pl-[248px]">
           <Topbar
             onMenu={() => setMenuOpen(true)}
             email={session?.user?.email}

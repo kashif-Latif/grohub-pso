@@ -14,7 +14,7 @@ export default function Modal({ open, onClose, title, children, footer, wide = f
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button aria-label="Close" onClick={onClose} className="modal-backdrop absolute inset-0 bg-ink/45" />
-      <div className={`modal-panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-lift sm:rounded-2xl ${wide ? "sm:max-w-[760px]" : "sm:max-w-[460px]"}`}>
+      <div className={`modal-panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-white/50 bg-white/80 shadow-lift backdrop-blur-xl sm:rounded-2xl ${wide ? "sm:max-w-[760px]" : "sm:max-w-[460px]"}`}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h3 className="text-md font-bold text-ink">{title}</h3>
           <button onClick={onClose} aria-label="Close" className="focus-ring rounded-lg p-1.5 text-mist hover:bg-paper">

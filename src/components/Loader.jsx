@@ -1,6 +1,6 @@
 import Icon from "./Icon";
 
-/** Full-screen branded splash: crystal barcode mark with a prism scan line. */
+/** Full-screen branded splash: barcode mark with a warm scan line. */
 export function Splash({ label = "Loading" }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-5 bg-counter text-white">

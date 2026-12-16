@@ -12,7 +12,7 @@ function Item({ item, onNavigate }) {
       className={({ isActive }) =>
         `press flex h-10 items-center gap-3 rounded-control px-3 text-base font-medium focus-ring ${
           isActive
-            ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-white shadow-[0_6px_16px_-8px_rgba(91,69,224,.7)]"
+            ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]"
             : "text-ink hover:bg-paper"
         }`
       }
@@ -56,7 +56,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
     <>
       {open && <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-30 bg-ink/40 lg:hidden" />}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-line bg-white transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-white/50 bg-white/70 backdrop-blur-xl transition-transform duration-200 lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
