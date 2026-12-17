@@ -10,14 +10,14 @@ function Item({ item, onNavigate }) {
       end={item.to === "/till"}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `press flex h-10 items-center gap-3 rounded-control px-3 text-base font-medium focus-ring ${
+        `press flex h-12 items-center gap-3 rounded-control px-3 text-md font-medium focus-ring ${
           isActive
             ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]"
             : "text-ink hover:bg-paper"
         }`
       }
     >
-      <Icon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
+      <Icon name={item.icon} className="h-6 w-6 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
     </NavLink>
   );

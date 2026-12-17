@@ -162,7 +162,7 @@ export default function Sale() {
             <button
               key={m}
               onClick={() => setMode(m)}
-              className={`focus-ring h-9 rounded-[7px] px-4 text-sm font-semibold capitalize transition-colors ${
+              className={`focus-ring h-11 rounded-[8px] px-5 text-base font-semibold capitalize transition-colors ${
                 mode === m ? "bg-white text-ink shadow-card" : "text-mist"
               }`}
             >
@@ -184,20 +184,20 @@ export default function Sale() {
           <Card>
             <form onSubmit={onScan} className="flex gap-2">
               <div className="relative flex-1">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
-                  <Icon name="barcode" />
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mist">
+                  <Icon name="barcode" className="h-7 w-7" />
                 </span>
                 <input
                   ref={scanRef}
                   autoFocus
-                  className="field pl-10"
+                  className="field h-14 pl-12 text-lg"
                   placeholder="Scan barcode, then Enter"
                   value={scan}
                   onChange={(e) => setScan(e.target.value)}
                   inputMode="numeric"
                 />
               </div>
-              <button className="btn-primary focus-ring px-4" type="submit">
+              <button className="btn-primary focus-ring h-14 px-6 text-lg" type="submit">
                 Add
               </button>
             </form>
@@ -232,10 +232,10 @@ export default function Sale() {
             )}
 
             <div className="relative mt-3">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
-                <Icon name="search" className="h-4 w-4" />
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mist">
+                <Icon name="search" className="h-5 w-5" />
               </span>
-              <input className="field pl-10" placeholder="Search by name or number — typos OK" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input className="field h-12 pl-11 text-md" placeholder="Search by name or number — typos OK" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
 
             {cat.loading ? (
@@ -282,28 +282,28 @@ export default function Sale() {
                 {cart.map((l) => (
                   <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-semibold text-ink">{l.n}</p>
+                      <p className="truncate text-md font-semibold text-ink">{l.n}</p>
                       <p className="truncate text-xs text-mist">
                         {rs(l.p)} · {l.b}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button onClick={() => setLineQty(l.id, l.qty - 1)} className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper">
-                        <Icon name="minus" className="h-4 w-4" />
+                      <button onClick={() => setLineQty(l.id, l.qty - 1)} className="press flex h-11 w-11 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper">
+                        <Icon name="minus" className="h-6 w-6" />
                       </button>
                       <input
-                        className="h-8 w-12 rounded-lg border border-line text-center text-base tnum"
+                        className="h-11 w-14 rounded-lg border border-line text-center text-lg font-bold tnum"
                         value={l.qty}
                         onChange={(e) => setLineQty(l.id, num(e.target.value))}
                         inputMode="numeric"
                       />
-                      <button onClick={() => setLineQty(l.id, l.qty + 1)} className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper">
-                        <Icon name="plus" className="h-4 w-4" />
+                      <button onClick={() => setLineQty(l.id, l.qty + 1)} className="press flex h-11 w-11 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper">
+                        <Icon name="plus" className="h-6 w-6" />
                       </button>
                     </div>
-                    <span className="w-20 shrink-0 text-right text-base font-bold tnum text-ink">{rs(l.p * l.qty)}</span>
-                    <button onClick={() => remove(l.id)} className="text-mist hover:text-danger">
-                      <Icon name="trash" className="h-4 w-4" />
+                    <span className="w-20 shrink-0 text-right text-md font-bold tnum text-ink">{rs(l.p * l.qty)}</span>
+                    <button onClick={() => remove(l.id)} className="flex h-9 w-9 items-center justify-center text-mist hover:text-danger">
+                      <Icon name="trash" className="h-5 w-5" />
                     </button>
                   </li>
                 ))}
@@ -333,13 +333,13 @@ export default function Sale() {
 
             {mode === "sale" && (
               <>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {PAY_METHODS.map((m) => (
                     <button
                       key={m.key}
                       onClick={() => setMethod(m.key)}
-                      className={`h-9 rounded-control px-3 text-sm font-semibold focus-ring ${
-                        method === m.key ? "bg-signal text-white" : "border border-line bg-white text-ink hover:bg-paper"
+                      className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${
+                        method === m.key ? "bg-signal text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"
                       }`}
                     >
                       {m.label}
@@ -383,7 +383,7 @@ export default function Sale() {
               </div>
             </div>
 
-            <button onClick={submit} disabled={busy || cart.length === 0} className={`focus-ring w-full ${mode === "return" ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
+            <button onClick={submit} disabled={busy || cart.length === 0} className={`focus-ring h-16 w-full text-xl font-extrabold ${mode === "return" ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
               {busy ? "Saving…" : mode === "return" ? `Refund ${rs(total)}` : `Charge ${rs(total)}`}
             </button>
           </Card>

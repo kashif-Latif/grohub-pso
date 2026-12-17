@@ -15,12 +15,12 @@ function greeting() {
 
 function QuickTile({ a }) {
   return (
-    <Link to={a.to} className={`press relative block rounded-card p-4 text-left focus-ring hover:-translate-y-0.5 hover:shadow-lift ${a.tint}`}>
-      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-card ${a.chip}`}>
-        <Icon name={a.icon} />
+    <Link to={a.to} className={`press relative block rounded-card p-5 text-left focus-ring hover:-translate-y-0.5 hover:shadow-lift ${a.tint}`}>
+      <span className={`facet flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-card ${a.chip}`}>
+        <Icon name={a.icon} className="h-9 w-9" />
       </span>
-      <span className="mt-4 block text-md font-bold text-ink">{a.title}</span>
-      <span className="mt-0.5 block text-sm text-mist">{a.hint}</span>
+      <span className="mt-4 block text-lg font-bold text-ink">{a.title}</span>
+      <span className="mt-0.5 block text-base text-mist">{a.hint}</span>
     </Link>
   );
 }
