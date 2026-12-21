@@ -74,6 +74,7 @@ export default function Sales() {
                   <tr key={r.id} onClick={() => openBill(r.id)} className="cursor-pointer border-b border-line/70 last:border-0 hover:bg-paper/60">
                     <td className="px-4 py-3 font-semibold text-ink">
                       {r.kind === "return" ? <span className="text-danger">↩ {r.invoice_no}</span> : r.invoice_no}
+                      {r.was_offline && <span className="ml-2 align-middle"><Pill tone="warn">Offline</Pill></span>}
                     </td>
                     <td className="px-4 py-3 text-mist">{timeOf(r.sold_at)}</td>
                     <td className="px-4 py-3 text-mist">{r.customer_name || "—"}</td>

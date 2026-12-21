@@ -134,11 +134,9 @@ export default function Sale() {
     try {
       const r = await pos.completeSale(payload, offlineReceipt);
       setReceipt(r);
-      toast(
-        r.offline
-          ? { type: "ok", text: `Saved offline · ${r.invoice_no} — syncs when back online` }
-          : { type: "ok", text: `${mode === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` },
-      );
+      // Same message online or offline — the customer's receipt looks normal.
+      // The cashier sees connectivity on the top bar ("No internet · N to sync").
+      toast({ type: "ok", text: `${mode === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
       resetCart();
       cat.reload();
     } catch (e) {
@@ -415,11 +413,6 @@ export default function Sale() {
       >
         {receipt && (
           <div className="text-base">
-            {receipt.offline && (
-              <div className="mb-3 flex items-center gap-2 rounded-control bg-signal-soft/70 px-3 py-2 text-sm font-semibold text-signal">
-                <Icon name="clock" className="h-4 w-4" /> Saved offline — syncs automatically when the internet returns.
-              </div>
-            )}
             <ul className="divide-y divide-line">
               {(receipt.lines || []).map((l) => (
                 <li key={l.id} className="flex justify-between gap-3 py-2">

@@ -24,7 +24,20 @@ function cleanMessage(m) {
 }
 
 /* ---- shops / overview ---- */
-export const myShops = () => rpc("pos_my_shops");
+// Cached so the till opens on an offline reload (RPC fails with no internet).
+const SHOPS_KEY = "grohub-pos-shops";
+export async function myShops() {
+  try {
+    const data = await rpc("pos_my_shops");
+    try { localStorage.setItem(SHOPS_KEY, JSON.stringify(data)); } catch { /* private mode */ }
+    return data;
+  } catch (e) {
+    if (isNetworkError(e)) {
+      try { const r = localStorage.getItem(SHOPS_KEY); if (r) return JSON.parse(r); } catch { /* ignore */ }
+    }
+    throw e;
+  }
+}
 export const overview = () => rpc("pos_overview");
 export const day = (branch, date = null) => rpc("pos_day", { p_branch: branch, p_date: date });
 export const report = (branch, from, to) => rpc("pos_report", { p_branch: branch, p_from: from, p_to: to });
@@ -71,8 +84,14 @@ export async function completeSale(payload, offlineReceipt) {
   }
 }
 
-/** Replay every sale held offline. Safe to call any time; dedupes on client_id. */
-export const syncSales = () => runSync((payload) => rpc("pos_complete_sale", { p: payload }));
+/** Replay every sale held offline. Safe to call any time; dedupes on client_id.
+ *  After posting, flag the sale as offline so the portal can show it. */
+export const syncSales = () =>
+  runSync(async (payload) => {
+    const r = await rpc("pos_complete_sale", { p: payload });
+    try { await supabase.rpc("pos_set_offline", { p_client_id: payload.client_id }); } catch { /* flag is cosmetic */ }
+    return r;
+  });
 export const receipt = (saleId) => rpc("pos_receipt", { p_sale: saleId });
 export const findBill = (branch, invoice) => rpc("pos_find_bill", { p_branch: branch, p_invoice: invoice });
 
@@ -80,7 +99,7 @@ export const salesOfDay = (branch, date) =>
   read(
     supabase
       .from("pos_sales")
-      .select("id,invoice_no,kind,sale_date,sold_at,customer_name,items,gross,discount,net,paid_cash,paid_card,paid_jazzcash,paid_credit,cashier_name")
+      .select("id,invoice_no,kind,sale_date,sold_at,customer_name,items,gross,discount,net,paid_cash,paid_card,paid_jazzcash,paid_credit,cashier_name,was_offline")
       .eq("branch_id", branch)
       .eq("sale_date", date)
       .order("id", { ascending: false }),
@@ -122,12 +141,24 @@ export const closeDay = (branch, counted, note = null) =>
   rpc("pos_close_day", { p_branch: branch, p_counted: counted, p_note: note });
 export const reopenDay = (branch, date) => rpc("pos_reopen_day", { p_branch: branch, p_date: date });
 
-/** Full product rows for the Products editor (catalog is read-only to users). */
-export const productsOf = (catalog) =>
-  read(
-    supabase
-      .from("pos_products")
-      .select("id,catalog,barcode,name,department,size,color,cost_price,retail_price,commission,active")
-      .eq("catalog", catalog)
-      .order("name"),
-  );
+/** Full product rows for the Products editor. Pages past PostgREST's 1000-row
+ *  cap so the whole catalog (19k+) loads, not just the first 1000. */
+export async function productsOf(catalog) {
+  const page = 1000;
+  let from = 0;
+  let all = [];
+  for (;;) {
+    const rows = await read(
+      supabase
+        .from("pos_products")
+        .select("id,catalog,barcode,name,department,size,color,cost_price,retail_price,commission,active")
+        .eq("catalog", catalog)
+        .order("name")
+        .range(from, from + page - 1),
+    );
+    all = all.concat(rows);
+    if (rows.length < page) break;
+    from += page;
+  }
+  return all;
+}

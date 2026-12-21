@@ -39,7 +39,7 @@ export function isNetworkError(e) {
   return /reach the server|Failed to fetch|NetworkError|network|timeout|ECONN|offline/i.test(s);
 }
 
-/* ---- local provisional invoice number: OFF-<branch>-<n> ---- */
+/* ---- local provisional invoice number: <branch>-<n>, neutral for customers ---- */
 function nextOfflineNo(branch) {
   const key = `grohub-pos-offno-${branch}`;
   let n = 1;
@@ -47,7 +47,8 @@ function nextOfflineNo(branch) {
     n = (parseInt(localStorage.getItem(key) || "0", 10) || 0) + 1;
     localStorage.setItem(key, String(n));
   } catch { /* private mode */ }
-  return `OFF-${branch}-${String(n).padStart(4, "0")}`;
+  // Neutral, customer-facing number (no "offline" wording on the printed bill).
+  return `${branch}-${String(n).padStart(5, "0")}`;
 }
 
 /*

@@ -50,7 +50,7 @@ function ShopSwitcher({ shops, branchId, onShopChange }) {
   );
 }
 
-export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onShopChange }) {
+export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onShopChange, isAdmin }) {
   const current = shops.find((s) => Number(s.branch_id) === Number(branchId));
   return (
     <>
@@ -68,7 +68,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
         </div>
 
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="POS menu">
-          {NAV_GROUPS.map((group) => (
+          {NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => isAdmin || !i.admin) })).filter((g) => g.items.length).map((group) => (
             <div key={group.label}>
               <p className="eyebrow mb-1.5 px-3">{group.label}</p>
               <div className="space-y-0.5">

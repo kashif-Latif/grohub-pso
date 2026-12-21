@@ -40,7 +40,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-        {QUICK_ACTIONS.map((a) => (
+        {QUICK_ACTIONS.filter((a) => isAdmin || !a.admin).map((a) => (
           <QuickTile key={a.key} a={a} />
         ))}
       </div>

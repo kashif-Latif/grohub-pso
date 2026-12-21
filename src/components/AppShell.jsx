@@ -126,6 +126,7 @@ export default function AppShell({ session }) {
           branchId={branchId}
           canSwitch={canSwitch}
           onShopChange={setShop}
+          isAdmin={isAdmin}
         />
         <div className="relative z-10 lg:pl-[248px]">
           <Topbar

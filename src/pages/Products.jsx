@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import { useToast } from "../components/Toast";
@@ -7,7 +7,7 @@ import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
 import { Skeleton } from "../components/Loader";
-import { rs, qty, num } from "../lib/format";
+import { rs, qty, num, today } from "../lib/format";
 
 const BLANK = { name: "", department: "", size: "", color: "", cost_price: "", retail_price: "", commission: "", barcode: "", active: true };
 
@@ -19,6 +19,80 @@ export default function Products() {
   const [query, setQuery] = useState("");
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileRef = useRef(null);
+
+  const COLS = ["barcode", "name", "department", "size", "color", "cost_price", "retail_price", "commission", "active"];
+
+  function exportCsv() {
+    const esc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const lines = [COLS.join(",")].concat(items.map((p) => COLS.map((c) => esc(p[c])).join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${shop.catalog}-products-${today()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function parseCsv(text) {
+    const rows = []; let row = []; let cur = ""; let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+      else if (c !== "\r") cur += c;
+    }
+    if (cur.length || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+  }
+
+  async function onImportFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImporting(true);
+    try {
+      const rows = parseCsv(await file.text()).filter((r) => r.some((c) => String(c).trim() !== ""));
+      if (rows.length < 2) return toast({ type: "error", text: "CSV has no rows. Keep the header line (export one first to see the format)." });
+      const header = rows[0].map((h) => h.trim().toLowerCase());
+      const at = (names) => { for (const n of names) { const i = header.indexOf(n); if (i >= 0) return i; } return -1; };
+      const iB = at(["barcode"]), iN = at(["name"]), iD = at(["department"]), iS = at(["size"]), iC = at(["color"]),
+        iCost = at(["cost_price", "cost"]), iRet = at(["retail_price", "sale", "sale_price"]), iCom = at(["commission"]);
+      let ok = 0, fail = 0;
+      for (const r of rows.slice(1)) {
+        const name = (r[iN] || "").trim();
+        const retail = num(r[iRet]);
+        if (!name || retail <= 0) { fail++; continue; }
+        try {
+          await pos.saveProduct({
+            catalog: shop.catalog,
+            barcode: (r[iB] || "").trim() || undefined,
+            name,
+            department: (r[iD] || "").trim() || undefined,
+            size: (r[iS] || "").trim() || undefined,
+            color: (r[iC] || "").trim() || undefined,
+            cost_price: num(r[iCost]),
+            retail_price: retail,
+            commission: num(r[iCom]),
+            active: true,
+          });
+          ok++;
+        } catch { fail++; }
+      }
+      toast({ type: ok ? "ok" : "error", text: `Imported ${ok}${fail ? ` · ${fail} skipped` : ""}` });
+      q.reload();
+    } catch {
+      toast({ type: "error", text: "Could not read that file." });
+    } finally {
+      setImporting(false);
+    }
+  }
 
   const CAP = 500;
   const matched = useMemo(() => {
@@ -61,9 +135,18 @@ export default function Products() {
   return (
     <>
       <PageHead title="Products" subtitle={`${shop.name} · list ${shop.catalog}`}>
-        <button onClick={() => setForm({ ...BLANK })} className="btn-primary focus-ring h-10">
-          <Icon name="plus" className="h-4 w-4" /> New product
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={exportCsv} className="btn-quiet focus-ring h-10" title="Download all products as CSV">
+            <Icon name="send" className="h-4 w-4" /> Export
+          </button>
+          <button onClick={() => fileRef.current?.click()} disabled={importing} className="btn-quiet focus-ring h-10" title="Import products / barcodes from CSV">
+            <Icon name="receive" className="h-4 w-4" /> {importing ? "Importing…" : "Import"}
+          </button>
+          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} className="hidden" />
+          <button onClick={() => setForm({ ...BLANK })} className="btn-primary focus-ring h-10">
+            <Icon name="plus" className="h-4 w-4" /> New product
+          </button>
+        </div>
       </PageHead>
 
       <div className="relative mb-3">
