@@ -1,149 +1,93 @@
-/**
- * Typo-tolerant product search for the till.
+/*
+ * Product search for the till. A scored linear scan over the catalog — fast even
+ * at 20k items, and accurate for keywords: "nails" finds every nail product,
+ * "nail polish" needs both words. Typo tolerance is a fallback, so a mistyped
+ * word still finds something without drowning the exact matches.
  *
- * A cashier can type a barcode NUMBER or a product NAME, and small mistakes
- * (a swapped or missing letter) still find the item. Works fully client-side
- * over the loaded catalog — no extra backend calls, no DB changes.
- *
- * How it stays fast on thousands of items:
- *  - buildIndex() runs once per catalog load. It builds an inverted trigram
- *    index (3-letter chunk -> which products contain it), so a query only
- *    scores the handful of products that share letter-chunks with it.
- *  - Ranking combines exact/prefix/contains hits with a trigram Dice score,
- *    which is what makes a typo like "libngli" still surface "LIANGLI 100".
- *
- * Product shape used here: { id, b: barcode, n: name, p: price, q: qty }.
+ * Products carry: id, b (barcode), n (name), p (retail), cp (cost), q (stock).
  */
 
-function norm(s) {
-  return String(s ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
+const norm = (s) => String(s ?? "").toLowerCase();
 
 function trigrams(s) {
-  const padded = ` ${s} `;
-  const set = new Set();
-  for (let i = 0; i < padded.length - 2; i++) set.add(padded.slice(i, i + 3));
-  return set;
+  const t = "  " + norm(s).replace(/\s+/g, " ").trim() + "  ";
+  const g = new Set();
+  for (let i = 0; i < t.length - 2; i++) g.add(t.slice(i, i + 3));
+  return g;
 }
-
-function dice(a, b) {
-  if (a.size === 0 || b.size === 0) return 0;
+function diceAgainst(qSet, name) {
+  const bSet = trigrams(name);
   let inter = 0;
-  const [small, big] = a.size < b.size ? [a, b] : [b, a];
-  small.forEach((g) => {
-    if (big.has(g)) inter++;
-  });
-  return (2 * inter) / (a.size + b.size);
+  for (const g of qSet) if (bSet.has(g)) inter++;
+  return (2 * inter) / (qSet.size + bSet.size || 1);
 }
 
-function isSubsequence(q, text) {
-  if (!q) return false;
-  let i = 0;
-  for (let j = 0; j < text.length && i < q.length; j++) {
-    if (text[j] === q[i]) i++;
-  }
-  return i === q.length;
-}
-
-/** Build the search index once, when the catalog loads. */
-export function buildIndex(products) {
-  const items = (products || []).map((p) => {
-    const name = norm(p.n);
-    return {
-      p,
-      name,
-      compact: name.replace(/\s+/g, ""),
-      barcode: String(p.b ?? ""),
-      tg: trigrams(name),
-    };
-  });
-  const inv = new Map(); // trigram -> [item index, ...]
-  items.forEach((it, idx) => {
-    it.tg.forEach((g) => {
-      let arr = inv.get(g);
-      if (!arr) inv.set(g, (arr = []));
-      arr.push(idx);
-    });
-  });
-  return { items, inv };
-}
-
-function scoreItem(it, q, qCompact, qDigits, qtg) {
-  let s = 0;
-
-  // Barcode (number) match — dominant when the query looks like a code.
-  if (qDigits) {
-    const bc = it.barcode;
-    if (bc === qDigits) s += 1000;
-    else if (bc.startsWith(qDigits)) s += 420;
-    else if (bc.includes(qDigits)) s += 190;
-  }
-
-  // Name match.
-  if (q) {
-    const name = it.name;
-    if (name === q) s += 640;
-    else if (name.startsWith(q)) s += 340;
-    else if (name.includes(q)) s += 200;
-    else if (name.split(" ").some((w) => w.startsWith(q))) s += 170;
-
-    // Fuzzy core: trigram similarity catches typos.
-    const d = dice(qtg, it.tg);
-    s += d * 260;
-
-    // Letters-in-order fallback (handles missing letters) when fuzzy is weak.
-    if (d < 0.34 && qCompact.length >= 3 && isSubsequence(qCompact, it.compact)) s += 90;
-  }
-  return s;
-}
-
-/**
- * Search the index. Returns the matching PRODUCT objects, best first.
- * `minScore` filters out weak noise (raise it for "did you mean" suggestions).
- */
-export function searchProducts(index, query, { limit = 24, minScore = 45 } = {}) {
-  if (!index) return [];
-  const { items, inv } = index;
-  const raw = String(query ?? "").trim();
-  if (!raw) return [];
-
-  const q = norm(raw);
-  const qCompact = q.replace(/\s+/g, "");
-  const qDigits = raw.replace(/\D/g, "");
-  const qtg = trigrams(q);
-
-  // Candidate gathering — only score products that share something with the query.
-  const cand = new Set();
-  qtg.forEach((g) => {
-    const a = inv.get(g);
-    if (a) a.forEach((i) => cand.add(i));
-  });
-  if (qDigits) {
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].barcode.includes(qDigits)) cand.add(i);
-    }
-  }
-  // Very short / no-trigram queries: fall back to a plain contains sweep.
-  if (cand.size === 0) {
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].name.includes(q) || (qDigits && items[i].barcode.includes(qDigits))) cand.add(i);
-    }
-  }
-
+/** Accurate scored search. Returns the best `limit` products for `query`. */
+export function searchProducts(products, query, { limit = 30 } = {}) {
+  const q = norm(query).trim();
+  if (!q || !products || !products.length) return [];
+  const digits = /^[0-9]+$/.test(q);
+  const words = q.split(/\s+/).filter(Boolean);
   const scored = [];
-  cand.forEach((i) => {
-    const s = scoreItem(items[i], q, qCompact, qDigits, qtg);
-    if (s >= minScore) scored.push([s, i]);
-  });
 
-  scored.sort((a, b) => b[0] - a[0] || items[a[1]].name.length - items[b[1]].name.length);
-  return scored.slice(0, limit).map(([, i]) => items[i].p);
+  for (const p of products) {
+    const name = norm(p.n);
+    const code = String(p.b ?? "");
+    let score = 0;
+
+    if (digits) {
+      if (code === q) score = 1000;
+      else if (code.startsWith(q)) score = 600;
+      else if (code.includes(q)) score = 250;
+      else if (name.includes(q)) score = 40;
+    } else {
+      let all = true;
+      let s = 0;
+      for (const w of words) {
+        // singular/plural: "nails" also matches "nail", and "nail" matches "nails"
+        const vars = w.length > 3 && w.endsWith("s") ? [w, w.slice(0, -1)] : w.length >= 3 ? [w, w + "s"] : [w];
+        let idx = -1;
+        let matched = "";
+        for (const v of vars) { const k = name.indexOf(v); if (k >= 0 && (idx < 0 || k < idx)) { idx = k; matched = v; } }
+        if (idx < 0) { all = false; break; }
+        s += 120 - Math.min(idx, 60) + (idx === 0 ? 40 : 0) + Math.min(matched.length, 12);
+      }
+      if (all) score = s + (name.startsWith(q) ? 160 : 0) + (name === q ? 300 : 0);
+      else if (code.includes(q)) score = 25;
+    }
+    if (score > 0) scored.push({ p, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score || norm(a.p.n).length - norm(b.p.n).length);
+
+  // Typo fallback only when the direct match is thin, so it never buries good hits.
+  if (scored.length < 5 && !digits && q.length >= 3) {
+    const qg = trigrams(q);
+    const have = new Set(scored.map((x) => x.p.id));
+    const fuzzy = [];
+    for (const p of products) {
+      if (have.has(p.id)) continue;
+      const sim = diceAgainst(qg, p.n);
+      if (sim >= 0.34) fuzzy.push({ p, score: sim });
+    }
+    fuzzy.sort((a, b) => b.score - a.score);
+    for (const f of fuzzy.slice(0, limit)) scored.push(f);
+  }
+
+  return scored.slice(0, limit).map((x) => x.p);
 }
 
-/** Top suggestions for a failed/partial scan — "did you mean …?". */
-export function suggest(index, query, n = 3) {
-  return searchProducts(index, query, { limit: n, minScore: 70 });
+/** Closest matches for a scan that didn't hit an exact barcode ("did you mean"). */
+export function suggest(products, code, n = 4) {
+  const q = norm(code).trim();
+  if (!q) return [];
+  const direct = searchProducts(products, q, { limit: n });
+  if (direct.length) return direct.slice(0, n);
+  const qg = trigrams(q);
+  return products
+    .map((p) => ({ p, s: diceAgainst(qg, p.n) }))
+    .filter((x) => x.s >= 0.3)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, n)
+    .map((x) => x.p);
 }

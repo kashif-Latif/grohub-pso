@@ -3,7 +3,7 @@ import Icon from "./Icon";
 import { useToast } from "./Toast";
 import { rs, qty, num } from "../lib/format";
 import { Empty } from "./ui";
-import { buildIndex, searchProducts, suggest } from "../lib/search";
+import { searchProducts, suggest } from "../lib/search";
 
 /**
  * Pick products into a line list by scanning or searching. `variant`:
@@ -21,7 +21,6 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
     products.forEach((p) => m.set(String(p.b), p));
     return m;
   }, [products]);
-  const index = useMemo(() => buildIndex(products), [products]);
 
   function add(p) {
     if (!p) return;
@@ -45,7 +44,7 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
       add(p);
       setScan("");
     } else {
-      const sugg = suggest(index, code, 4);
+      const sugg = suggest(products, code, 4);
       setSuggestions(sugg);
       if (sugg.length === 0) toast({ type: "error", text: `No item matching "${code}"` });
     }
@@ -57,8 +56,8 @@ export default function LineBuilder({ products, lines, setLines, variant = "send
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
-    return searchProducts(index, query, { limit: 16 });
-  }, [query, index]);
+    return searchProducts(products, query, { limit: 16 });
+  }, [query, products]);
 
   return (
     <div className="space-y-3">
