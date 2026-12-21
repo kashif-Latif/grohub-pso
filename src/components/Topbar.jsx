@@ -1,7 +1,7 @@
 import Icon from "./Icon";
 
 /** Top bar: menu button on small screens, today's date, who is signed in, sign out. */
-export default function Topbar({ onMenu, email, name, role, shopName, onSignOut, online }) {
+export default function Topbar({ onMenu, email, name, role, shopName, onSignOut, online, pending = 0 }) {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const initial = (name || email || "?").charAt(0).toUpperCase();
 
@@ -28,6 +28,12 @@ export default function Topbar({ onMenu, email, name, role, shopName, onSignOut,
         <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-ok" : "bg-danger"}`} />
         {online ? "Online" : "No internet"}
       </span>
+
+      {pending > 0 && (
+        <span className="pill gap-1.5 bg-signal-soft text-signal" role="status" title="Offline bills waiting to sync">
+          <Icon name="clock" className="h-3.5 w-3.5" /> {pending} to sync
+        </span>
+      )}
 
       <div className="flex items-center gap-3 sm:ml-auto">
         <div className="hidden min-w-0 text-right md:block">

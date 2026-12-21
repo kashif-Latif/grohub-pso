@@ -1,0 +1,14 @@
+{
+  "name": "Grohub Solutions POS",
+  "short_name": "Grohub POS",
+  "description": "Grohub shop till — works online and offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1A1210",
+  "theme_color": "#1A1210",
+  "icons": [
+    { "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any maskable" }
+  ]
+}

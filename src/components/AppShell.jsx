@@ -3,10 +3,12 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
 import { fetchProfile } from "../lib/profile";
-import { myShops } from "../lib/pos";
+import { myShops, syncSales } from "../lib/pos";
+import { onPendingChange, pendingCount } from "../lib/offline";
 import { AppContext } from "../lib/appContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import { useToast } from "./Toast";
 import { Splash } from "./Loader";
 import { ErrorNote } from "./ui";
 
@@ -31,7 +33,32 @@ export default function AppShell({ session }) {
   const navigate = useNavigate();
   const location = useLocation();
   const online = useOnline();
+  const toast = useToast();
+  const [pending, setPending] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Live count of sales still held in the local outbox.
+  useEffect(() => {
+    pendingCount().then(setPending);
+    return onPendingChange(setPending);
+  }, []);
+
+  // Drain the outbox whenever we're online — on load, on reconnect, every 30s.
+  useEffect(() => {
+    if (!online) return;
+    let alive = true;
+    const run = async () => {
+      try {
+        const r = await syncSales();
+        if (!alive) return;
+        if (r.synced > 0) toast({ type: "ok", text: `Synced ${r.synced} offline ${r.synced === 1 ? "bill" : "bills"} to the database` });
+        if (r.failed > 0) toast({ type: "error", text: `${r.failed} offline ${r.failed === 1 ? "bill needs" : "bills need"} attention` });
+      } catch { /* still offline or busy — retry next tick */ }
+    };
+    run();
+    const id = setInterval(run, 30000);
+    return () => { alive = false; clearInterval(id); };
+  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   const [profile, setProfile] = useState(null);
   const [shops, setShops] = useState(null); // null = loading
   const [error, setError] = useState("");
@@ -108,6 +135,7 @@ export default function AppShell({ session }) {
             role={isAdmin ? "Super admin" : "Cashier"}
             shopName={shop?.name}
             online={online}
+            pending={pending}
             onSignOut={handleSignOut}
           />
           <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6 lg:py-7">

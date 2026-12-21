@@ -1,4 +1,6 @@
 import { supabase } from "./supabase";
+import { putCatalog, getCatalog } from "./db";
+import { queueSale, syncSales as runSync, isNetworkError } from "./offline";
 
 /**
  * One wrapper per POS backend call. Every write goes through a SECURITY DEFINER
@@ -28,14 +30,49 @@ export const day = (branch, date = null) => rpc("pos_day", { p_branch: branch, p
 export const report = (branch, from, to) => rpc("pos_report", { p_branch: branch, p_from: from, p_to: to });
 
 /* ---- catalog / products / stock ---- */
-export const catalog = (branch) => rpc("pos_catalog", { p_branch: branch });
+// Online: fetch and cache to IndexedDB. Offline: serve the last cached copy so
+// the till can still scan, search and price every item.
+export async function catalog(branch) {
+  try {
+    const data = await rpc("pos_catalog", { p_branch: branch });
+    putCatalog(branch, data).catch(() => {});
+    return data;
+  } catch (e) {
+    if (isNetworkError(e)) {
+      const cached = await getCatalog(branch);
+      if (cached?.products) return cached.products;
+    }
+    throw e;
+  }
+}
 export const saveProduct = (p) => rpc("pos_save_product", { p });
 export const adjustStock = (branch, product, newQty, reason) =>
   rpc("pos_adjust_stock", { p_branch: branch, p_product: product, p_new_qty: newQty, p_reason: reason });
 export const stockEverywhere = (product) => rpc("pos_stock_everywhere", { p_product: product });
 
 /* ---- selling ---- */
-export const completeSale = (payload) => rpc("pos_complete_sale", { p: payload });
+// Never block the cashier. If the server can't be reached, the sale is held in
+// the local outbox and the locally-built receipt is returned so the bill still
+// prints. syncSales() sends it later; pos_complete_sale is idempotent on
+// client_id, so a held sale is posted exactly once.
+export async function completeSale(payload, offlineReceipt) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false && offlineReceipt) {
+    await queueSale(payload, offlineReceipt);
+    return offlineReceipt;
+  }
+  try {
+    return await rpc("pos_complete_sale", { p: payload });
+  } catch (e) {
+    if (offlineReceipt && isNetworkError(e)) {
+      await queueSale(payload, offlineReceipt);
+      return offlineReceipt;
+    }
+    throw e;
+  }
+}
+
+/** Replay every sale held offline. Safe to call any time; dedupes on client_id. */
+export const syncSales = () => runSync((payload) => rpc("pos_complete_sale", { p: payload }));
 export const receipt = (saleId) => rpc("pos_receipt", { p_sale: saleId });
 export const findBill = (branch, invoice) => rpc("pos_find_bill", { p_branch: branch, p_invoice: invoice });
 

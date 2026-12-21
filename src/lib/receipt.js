@@ -18,7 +18,8 @@ export function printReceipt(r) {
     .c{text-align:center;font-size:11px;margin:2px 0}
     table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
     td,th{padding:2px 0;vertical-align:top}
-    .r{text-align:right;white-space:nowrap}
+    .r{text-align:right;white-space:nowrap;padding-left:10px}
+    td:first-child,th:first-child{width:100%}
     .b{font-size:9px;color:#555}
     .tot{border-top:1px dashed #000;margin-top:6px;padding-top:6px;font-size:12px}
     .tot div{display:flex;justify-content:space-between}
