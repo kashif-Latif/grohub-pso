@@ -202,21 +202,16 @@ export default function Sale() {
   return (
     <>
       <PageHead title={mode === "return" ? "Return / refund" : "New sale"} subtitle={`${shop.name} · scan, search, or press F1 for all products`}>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setGridOpen(true)} className="btn-quiet focus-ring h-11 px-4 text-base font-semibold" title="Open product list (F1)">
-            <Icon name="grid" className="h-5 w-5" /> Products <kbd className="ml-1 rounded bg-paper px-1.5 py-0.5 text-xs font-bold text-mist">F1</kbd>
-          </button>
-          <div className="inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
-            {["sale", "return"].map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`focus-ring h-11 rounded-[8px] px-5 text-base font-semibold capitalize transition-colors ${mode === m ? "bg-white text-ink shadow-card" : "text-mist"}`}
-              >
-                {m === "sale" ? "Sale" : "Return"}
-              </button>
-            ))}
-          </div>
+        <div className="inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
+          {["sale", "return"].map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={`focus-ring h-11 rounded-[8px] px-5 text-base font-semibold capitalize transition-colors ${mode === m ? "bg-white text-ink shadow-card" : "text-mist"}`}
+            >
+              {m === "sale" ? "Sale" : "Return"}
+            </button>
+          ))}
         </div>
       </PageHead>
 
@@ -244,6 +239,16 @@ export default function Sale() {
                   onChange={(e) => setTerm(e.target.value)}
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setGridOpen(true)}
+                className="btn-quiet focus-ring h-14 shrink-0 px-4 text-base font-semibold"
+                title="All products (F1)"
+              >
+                <Icon name="grid" className="h-5 w-5" />
+                <span className="hidden sm:inline">Products</span>
+                <kbd className="ml-1 rounded bg-paper px-1.5 py-0.5 text-xs font-bold text-mist">F1</kbd>
+              </button>
               <button className="btn-primary focus-ring h-14 px-6 text-lg" type="submit">Add</button>
             </form>
 
