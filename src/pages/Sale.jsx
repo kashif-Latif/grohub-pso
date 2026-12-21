@@ -20,7 +20,7 @@ const PAY_METHODS = [
 ];
 
 export default function Sale() {
-  const { shop, isAdmin } = useApp();
+  const { shop } = useApp();
   const toast = useToast();
   // Cache-first catalog: open instantly from the saved copy, refresh in background.
   const [products, setProducts] = useState([]);
@@ -44,11 +44,6 @@ export default function Sale() {
     products.forEach((p) => m.set(String(p.b), p));
     return m;
   }, [products]);
-  const byId = useMemo(() => {
-    const m = new Map();
-    products.forEach((p) => m.set(String(p.id), p));
-    return m;
-  }, [products]);
 
   const [mode, setMode] = useState("sale");
   const [cart, setCart] = useState([]); // {id,b,n,p,qty}
@@ -65,14 +60,13 @@ export default function Sale() {
   const [receipt, setReceipt] = useState(null);
   const scanRef = useRef(null);
 
-  // F1 product grid
+  // F1 product grid (barcode · description · price only; tap to add)
   const [gridOpen, setGridOpen] = useState(false);
   const [gridTerm, setGridTerm] = useState("");
-  const [gridQty, setGridQty] = useState({}); // {id: qty}
 
   useEffect(() => { setCart([]); setMode("sale"); }, [shop.branch_id]);
 
-  // F1 opens the product grid; Esc closes it.
+  // F1 opens/closes the product grid; Esc closes it.
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "F1") { e.preventDefault(); setGridOpen((v) => !v); }
@@ -86,30 +80,23 @@ export default function Sale() {
   const disc = mode === "sale" ? Math.min(num(discount), gross) : 0;
   const total = gross - disc;
 
-  function addProductQty(p, n = 1) {
-    if (!p || n <= 0) return;
+  function addProduct(p) {
+    if (!p) return;
     setCart((c) => {
       const i = c.findIndex((l) => l.id === p.id);
-      if (i >= 0) { const nc = [...c]; nc[i] = { ...nc[i], qty: nc[i].qty + n }; return nc; }
-      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), qty: n }];
+      if (i >= 0) { const nc = [...c]; nc[i] = { ...nc[i], qty: nc[i].qty + 1 }; return nc; }
+      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), qty: 1 }];
     });
   }
-  const addProduct = (p) => addProductQty(p, 1);
 
   function onEnter(e) {
     e.preventDefault();
     const code = term.trim();
     if (!code) return;
     const exact = byBarcode.get(code);
-    if (exact) {
-      addProduct(exact);
-      setTerm("");
-    } else if (results.length === 1) {
-      addProduct(results[0]);
-      setTerm("");
-    } else if (results.length === 0) {
-      toast({ type: "error", text: `No item matching "${code}"` });
-    }
+    if (exact) { addProduct(exact); setTerm(""); }
+    else if (results.length === 1) { addProduct(results[0]); setTerm(""); }
+    else if (results.length === 0) { toast({ type: "error", text: `No item matching "${code}"` }); }
     scanRef.current?.focus();
   }
   function pick(p) {
@@ -122,22 +109,11 @@ export default function Sale() {
 
   const results = useMemo(() => (term.trim() ? searchProducts(products, term, { limit: 24 }) : []), [term, products]);
 
-  // ---- F1 grid ----
-  const gridRows = useMemo(() => {
-    if (gridTerm.trim()) return searchProducts(products, gridTerm, { limit: 200 });
-    return products.slice(0, 200);
-  }, [gridTerm, products]);
-  const bumpGrid = (id, d) => setGridQty((g) => ({ ...g, [id]: Math.max(0, (g[id] || 0) + d) }));
-  const setGrid = (id, v) => setGridQty((g) => ({ ...g, [id]: Math.max(0, num(v)) }));
-  const gridCount = Object.values(gridQty).reduce((t, n) => t + n, 0);
-  function addGridSelection() {
-    const picked = Object.entries(gridQty).filter(([, n]) => n > 0);
-    if (!picked.length) return toast({ type: "error", text: "Set a quantity on at least one item (use + / −)" });
-    picked.forEach(([id, n]) => { const p = byId.get(String(id)); if (p) addProductQty(p, n); });
-    toast({ type: "ok", text: `Added ${gridCount} item${gridCount === 1 ? "" : "s"} to cart` });
-    setGridQty({});
-    setGridOpen(false);
-    setTimeout(() => scanRef.current?.focus(), 50);
+  // F1 grid rows (searchable; whole catalog)
+  const gridRows = useMemo(() => (gridTerm.trim() ? searchProducts(products, gridTerm, { limit: 200 }) : products.slice(0, 200)), [gridTerm, products]);
+  function gridPick(p) {
+    addProduct(p);
+    toast({ type: "ok", text: `Added ${p.n}` });
   }
 
   async function submit() {
@@ -271,7 +247,7 @@ export default function Sale() {
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-base font-semibold text-ink">{p.n}</span>
-                      <span className="block truncate text-xs text-mist">{p.b} · stock {qty(p.q)}</span>
+                      <span className="block truncate text-xs text-mist">{p.b}</span>
                     </span>
                     <span className="shrink-0 text-base font-bold text-signal">{rs(p.p)}</span>
                   </button>
@@ -371,52 +347,39 @@ export default function Sale() {
         </div>
       </div>
 
-      {/* F1 product grid */}
+      {/* F1 product grid — barcode · description · price, tap to add */}
       <Modal
         open={gridOpen}
         onClose={() => setGridOpen(false)}
         title="All products (F1)"
         wide
         footer={
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-mist">{gridCount > 0 ? `${gridCount} item${gridCount === 1 ? "" : "s"} selected` : "Set + / − quantities, then add"}</span>
-            <button onClick={addGridSelection} disabled={gridCount === 0} className="btn-primary focus-ring ml-auto">Add {gridCount > 0 ? gridCount : ""} to cart</button>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-mist">Tap an item to add it to the cart</span>
+            <button onClick={() => setGridOpen(false)} className="btn-primary focus-ring">Done</button>
           </div>
         }
       >
         <div className="space-y-3">
           <div className="relative">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist"><Icon name="search" className="h-4 w-4" /></span>
-            <input autoFocus className="field pl-10" placeholder="Search name or barcode" value={gridTerm} onChange={(e) => setGridTerm(e.target.value)} />
+            <input autoFocus className="field pl-10" placeholder="Search barcode or description" value={gridTerm} onChange={(e) => setGridTerm(e.target.value)} />
           </div>
-          <div className="max-h-[52vh] overflow-auto rounded-control border border-line">
+          <div className="max-h-[56vh] overflow-auto rounded-control border border-line">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-paper">
                 <tr className="text-left text-xs uppercase tracking-wide text-mist">
-                  <th className="px-3 py-2 font-semibold">Item</th>
-                  <th className="px-3 py-2 text-right font-semibold">Stock</th>
-                  {isAdmin && <th className="px-3 py-2 text-right font-semibold">Cost</th>}
+                  <th className="px-3 py-2 font-semibold">Barcode</th>
+                  <th className="px-3 py-2 font-semibold">Description</th>
                   <th className="px-3 py-2 text-right font-semibold">Price</th>
-                  <th className="px-3 py-2 text-center font-semibold">Qty</th>
                 </tr>
               </thead>
               <tbody>
                 {gridRows.map((p) => (
-                  <tr key={p.id} className={`border-t border-line/70 ${(gridQty[p.id] || 0) > 0 ? "bg-signal-soft/40" : "hover:bg-paper/60"}`}>
-                    <td className="px-3 py-2">
-                      <span className="block font-semibold text-ink">{p.n}</span>
-                      <span className="block text-xs text-mist">{p.b}</span>
-                    </td>
-                    <td className="px-3 py-2 text-right tnum text-mist">{qty(p.q)}</td>
-                    {isAdmin && <td className="px-3 py-2 text-right tnum text-mist">{rs(p.cp)}</td>}
-                    <td className="px-3 py-2 text-right tnum font-semibold text-ink">{rs(p.p)}</td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center justify-center gap-1">
-                        <button onClick={() => bumpGrid(p.id, -1)} className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line hover:bg-paper"><Icon name="minus" className="h-4 w-4" /></button>
-                        <input className="h-8 w-12 rounded-lg border border-line text-center tnum" value={gridQty[p.id] || 0} onChange={(e) => setGrid(p.id, e.target.value)} inputMode="numeric" />
-                        <button onClick={() => bumpGrid(p.id, 1)} className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line hover:bg-paper"><Icon name="plus" className="h-4 w-4" /></button>
-                      </div>
-                    </td>
+                  <tr key={p.id} onClick={() => gridPick(p)} className="cursor-pointer border-t border-line/70 hover:bg-signal-soft/40">
+                    <td className="px-3 py-2 tnum text-mist">{p.b}</td>
+                    <td className="px-3 py-2 font-semibold text-ink">{p.n}</td>
+                    <td className="px-3 py-2 text-right tnum font-bold text-signal">{rs(p.p)}</td>
                   </tr>
                 ))}
               </tbody>
