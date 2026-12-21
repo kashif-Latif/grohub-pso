@@ -46,8 +46,18 @@ export default function Sale() {
     products.forEach((p) => m.set(String(p.b), p));
     return m;
   }, [products]);
-  // Typo-tolerant search index (barcode number + name). Built once per catalog.
-  const index = useMemo(() => buildIndex(products), [products]);
+  // Typo-tolerant search index. Built OFF the critical path (idle callback) so
+  // loading 19k products never freezes the till. Scanning (exact barcode) works
+  // immediately via byBarcode; fuzzy search lights up a moment later.
+  const [index, setIndex] = useState(null);
+  useEffect(() => {
+    if (!products.length) { setIndex(null); return; }
+    let cancelled = false;
+    const schedule = window.requestIdleCallback || ((f) => setTimeout(f, 60));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const id = schedule(() => { if (!cancelled) setIndex(buildIndex(products)); });
+    return () => { cancelled = true; cancel(id); };
+  }, [products]);
 
   const [mode, setMode] = useState("sale");
   const [cart, setCart] = useState([]); // {id,b,n,p,qty}
@@ -98,7 +108,7 @@ export default function Sale() {
       setScan("");
     } else {
       // Not an exact barcode — offer the closest matches (handles typos).
-      const sugg = suggest(index, code, 4);
+      const sugg = index ? suggest(index, code, 4) : [];
       setSuggestions(sugg);
       if (sugg.length === 0) toast({ type: "error", text: `No item matching "${code}"` });
     }
@@ -108,7 +118,7 @@ export default function Sale() {
   const remove = (id) => setCart((c) => c.filter((l) => l.id !== id));
 
   const results = useMemo(() => {
-    if (!query.trim()) return [];
+    if (!query.trim() || !index) return [];
     return searchProducts(index, query, { limit: 24 });
   }, [query, index]);
 

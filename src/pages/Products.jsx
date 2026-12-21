@@ -8,6 +8,7 @@ import Modal from "../components/Modal";
 import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
 import { Skeleton } from "../components/Loader";
 import { rs, qty, num, today } from "../lib/format";
+import { printLabels } from "../lib/labels";
 
 const BLANK = { name: "", department: "", size: "", color: "", cost_price: "", retail_price: "", commission: "", barcode: "", active: true };
 
@@ -94,6 +95,26 @@ export default function Products() {
     }
   }
 
+  // --- barcode label printing (Zebra GK420D) ---
+  const [labelOpen, setLabelOpen] = useState(false);
+  const [labelItems, setLabelItems] = useState([]);
+  const [labelQuery, setLabelQuery] = useState("");
+  const [labelSize, setLabelSize] = useState({ w: 38, h: 25, cols: 1 });
+  const addLabel = (p) =>
+    setLabelItems((l) => (l.some((x) => x.id === p.id)
+      ? l.map((x) => (x.id === p.id ? { ...x, qty: x.qty + 1 } : x))
+      : [...l, { id: p.id, barcode: p.barcode, name: p.name, price: p.retail_price, qty: 1 }]));
+  const setLabelQty = (id, q) => setLabelItems((l) => l.map((x) => (x.id === id ? { ...x, qty: Math.max(1, q) } : x)));
+  const removeLabel = (id) => setLabelItems((l) => l.filter((x) => x.id !== id));
+  const labelMatches = useMemo(() => {
+    const s = labelQuery.trim().toLowerCase();
+    return s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s)).slice(0, 20) : [];
+  }, [labelQuery, items]);
+  function doPrintLabels() {
+    if (!labelItems.length) return toast({ type: "error", text: "Add at least one product" });
+    printLabels(labelItems, { widthMm: labelSize.w, heightMm: labelSize.h, columns: labelSize.cols, shopName: shop.name });
+  }
+
   const CAP = 500;
   const matched = useMemo(() => {
     const s = query.trim().toLowerCase();
@@ -143,6 +164,9 @@ export default function Products() {
             <Icon name="receive" className="h-4 w-4" /> {importing ? "Importing…" : "Import"}
           </button>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} className="hidden" />
+          <button onClick={() => setLabelOpen(true)} className="btn-quiet focus-ring h-10" title="Print barcode labels">
+            <Icon name="tag" className="h-4 w-4" /> Labels
+          </button>
           <button onClick={() => setForm({ ...BLANK })} className="btn-primary focus-ring h-10">
             <Icon name="plus" className="h-4 w-4" /> New product
           </button>
@@ -199,9 +223,14 @@ export default function Products() {
                     <td className="px-4 py-3 text-right tnum text-mist">{rs(p.cost_price)}</td>
                     <td className="px-4 py-3 text-right font-semibold tnum text-ink">{rs(p.retail_price)}</td>
                     <td className="px-4 py-3 text-right">
-                      <button onClick={() => setForm({ ...p, cost_price: String(p.cost_price), retail_price: String(p.retail_price), commission: String(p.commission) })} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
-                        <Icon name="edit" className="inline h-3.5 w-3.5" /> Edit
-                      </button>
+                      <div className="inline-flex gap-1.5">
+                        <button onClick={() => { addLabel(p); setLabelOpen(true); }} title="Print label" className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
+                          <Icon name="tag" className="inline h-3.5 w-3.5" /> Label
+                        </button>
+                        <button onClick={() => setForm({ ...p, cost_price: String(p.cost_price), retail_price: String(p.retail_price), commission: String(p.commission) })} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
+                          <Icon name="edit" className="inline h-3.5 w-3.5" /> Edit
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -259,6 +288,53 @@ export default function Products() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={labelOpen}
+        onClose={() => setLabelOpen(false)}
+        title="Print barcode labels"
+        footer={
+          <button onClick={doPrintLabels} disabled={!labelItems.length} className="btn-primary focus-ring w-full">
+            <Icon name="print" className="h-4 w-4" /> Print {labelItems.reduce((t, x) => t + x.qty, 0)} label{labelItems.reduce((t, x) => t + x.qty, 0) === 1 ? "" : "s"}
+          </button>
+        }
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            <div><label className="label">Width (mm)</label><input className="field" inputMode="numeric" value={labelSize.w} onChange={(e) => setLabelSize((s) => ({ ...s, w: num(e.target.value) || 38 }))} /></div>
+            <div><label className="label">Height (mm)</label><input className="field" inputMode="numeric" value={labelSize.h} onChange={(e) => setLabelSize((s) => ({ ...s, h: num(e.target.value) || 25 }))} /></div>
+            <div><label className="label">Columns</label><input className="field" inputMode="numeric" value={labelSize.cols} onChange={(e) => setLabelSize((s) => ({ ...s, cols: Math.max(1, num(e.target.value) || 1) }))} /></div>
+          </div>
+          <div>
+            <label className="label">Add product</label>
+            <input className="field" placeholder="Search name or barcode" value={labelQuery} onChange={(e) => setLabelQuery(e.target.value)} />
+            {labelMatches.length > 0 && (
+              <div className="mt-1 max-h-40 overflow-y-auto rounded-control border border-line">
+                {labelMatches.map((p) => (
+                  <button key={p.id} onClick={() => addLabel(p)} className="flex w-full items-center justify-between gap-2 border-b border-line/60 px-3 py-2 text-left text-sm last:border-0 hover:bg-paper">
+                    <span className="min-w-0"><span className="block truncate font-semibold text-ink">{p.name}</span><span className="block truncate text-xs text-mist">{p.barcode}</span></span>
+                    <span className="shrink-0 font-bold text-signal">{rs(p.retail_price)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {labelItems.length === 0 ? (
+            <p className="py-3 text-center text-sm text-mist">No products added yet — search above to add.</p>
+          ) : (
+            <ul className="divide-y divide-line rounded-control border border-line">
+              {labelItems.map((x) => (
+                <li key={x.id} className="flex items-center gap-2 px-3 py-2">
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-ink">{x.name}</span><span className="block truncate text-xs text-mist">{x.barcode}</span></span>
+                  <input className="h-9 w-14 rounded-lg border border-line text-center text-sm font-bold tnum" value={x.qty} inputMode="numeric" onChange={(e) => setLabelQty(x.id, num(e.target.value))} />
+                  <button onClick={() => removeLabel(x.id)} className="text-mist hover:text-danger"><Icon name="trash" className="h-4 w-4" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-mist">Set Width/Height to match the label stock set in your Zebra GK420D driver. Prints Code 128 barcodes via the browser to the Zebra printer.</p>
+        </div>
       </Modal>
     </>
   );
