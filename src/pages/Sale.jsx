@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../lib/appContext";
-import { useAsync } from "../lib/useAsync";
 import { useToast } from "../components/Toast";
 import * as pos from "../lib/pos";
 import { printReceipt } from "../lib/receipt";
@@ -23,8 +22,25 @@ const PAY_METHODS = [
 export default function Sale() {
   const { shop } = useApp();
   const toast = useToast();
-  const cat = useAsync(() => pos.catalog(shop.branch_id), [shop.branch_id]);
-  const products = cat.data || [];
+  // Cache-first catalog: open the till instantly from the saved copy and refresh
+  // in the background. Never block the cashier on the 2 MB+ full-catalog download
+  // (that was the "Can't reach the server" failure on weak shop internet).
+  const [products, setProducts] = useState([]);
+  const [catState, setCatState] = useState("loading"); // loading | ready | empty
+  const loadCatalog = useCallback(async () => {
+    const cached = await pos.cachedCatalog(shop.branch_id);
+    if (cached.length) { setProducts(cached); setCatState("ready"); }
+    else { setProducts([]); setCatState("loading"); }
+    try {
+      const fresh = await pos.catalogFresh(shop.branch_id);
+      setProducts(fresh);
+      setCatState("ready");
+    } catch {
+      setCatState(cached.length ? "ready" : "empty");
+    }
+  }, [shop.branch_id]);
+  useEffect(() => { loadCatalog(); }, [loadCatalog]);
+
   const byBarcode = useMemo(() => {
     const m = new Map();
     products.forEach((p) => m.set(String(p.b), p));
@@ -138,7 +154,7 @@ export default function Sale() {
       // The cashier sees connectivity on the top bar ("No internet · N to sync").
       toast({ type: "ok", text: `${mode === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
       resetCart();
-      cat.reload();
+      loadCatalog();
     } catch (e) {
       toast({ type: "error", text: e.message });
     } finally {
@@ -157,8 +173,6 @@ export default function Sale() {
     setMethod("cash");
     setTimeout(() => scanRef.current?.focus(), 50);
   }
-
-  if (cat.error) return <ErrorNote error={cat.error} onRetry={cat.reload} />;
 
   return (
     <>
@@ -244,7 +258,12 @@ export default function Sale() {
               <input className="field h-12 pl-11 text-md" placeholder="Search by name or number — typos OK" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
 
-            {cat.loading ? (
+            {catState === "empty" && (
+              <p className="mt-3 rounded-control bg-signal-soft/70 px-3 py-2 text-sm font-semibold text-signal">
+                Product list hasn't loaded yet — check the internet once; it then works offline too.
+              </p>
+            )}
+            {catState === "loading" ? (
               <Spinner label="Loading products" />
             ) : query && results.length === 0 ? (
               <p className="py-6 text-center text-sm text-mist">No matching item.</p>

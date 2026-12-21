@@ -58,6 +58,17 @@ export async function catalog(branch) {
     throw e;
   }
 }
+
+/** Last cached catalog for a branch — instant, and works with no internet. */
+export const cachedCatalog = async (branch) => (await getCatalog(branch))?.products || [];
+
+/** Always fetch the fresh catalog from the server and update the cache.
+ *  Throws if the server can't be reached (caller keeps the cached copy). */
+export async function catalogFresh(branch) {
+  const data = await rpc("pos_catalog", { p_branch: branch });
+  putCatalog(branch, data).catch(() => {});
+  return data;
+}
 export const saveProduct = (p) => rpc("pos_save_product", { p });
 export const adjustStock = (branch, product, newQty, reason) =>
   rpc("pos_adjust_stock", { p_branch: branch, p_product: product, p_new_qty: newQty, p_reason: reason });
