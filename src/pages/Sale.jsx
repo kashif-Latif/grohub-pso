@@ -377,34 +377,36 @@ export default function Sale() {
         }
       >
         <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div>
-              <label className="label">Keyword</label>
-              <input autoFocus className="field" placeholder="e.g. nails" value={gridKw} onChange={(e) => setGridKw(e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Barcode</label>
-              <input className="field" placeholder="e.g. 6400059" value={gridBc} onChange={(e) => setGridBc(e.target.value)} inputMode="numeric" />
-            </div>
-            <div>
-              <label className="label">Price (Rs)</label>
-              <input className="field" placeholder="e.g. 190" value={gridPrice} onChange={(e) => setGridPrice(e.target.value)} inputMode="numeric" />
-            </div>
-          </div>
           <div className="max-h-[56vh] overflow-auto rounded-control border border-line">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-paper">
+            <table className="w-full table-fixed text-sm">
+              <colgroup>
+                <col className="w-[42%] sm:w-[28%]" />
+                <col />
+                <col className="w-[25%] sm:w-[22%]" />
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-paper">
                 <tr className="text-left text-xs uppercase tracking-wide text-mist">
                   <th className="px-3 py-2 font-semibold">Barcode</th>
                   <th className="px-3 py-2 font-semibold">Description</th>
                   <th className="px-3 py-2 text-right font-semibold">Price</th>
+                </tr>
+                <tr>
+                  <td className="px-[3px] pb-2">
+                    <input aria-label="Search barcode" className="field !px-2" inputMode="numeric" placeholder="e.g. 6400059" value={gridBc} onChange={(e) => setGridBc(e.target.value)} />
+                  </td>
+                  <td className="px-[3px] pb-2">
+                    <input autoFocus aria-label="Search description" className="field !px-2" placeholder="e.g. nails" value={gridKw} onChange={(e) => setGridKw(e.target.value)} />
+                  </td>
+                  <td className="px-[3px] pb-2">
+                    <input aria-label="Search price" className="field !px-2 text-right" inputMode="numeric" placeholder="190" value={gridPrice} onChange={(e) => setGridPrice(e.target.value)} />
+                  </td>
                 </tr>
               </thead>
               <tbody>
                 {gridRows.map((p) => (
                   <tr key={p.id} onClick={() => gridPick(p)} className="cursor-pointer border-t border-line/70 hover:bg-signal-soft/40">
                     <td className="px-3 py-2 tnum text-mist">{p.b}</td>
-                    <td className="px-3 py-2 font-semibold text-ink">{p.n}</td>
+                    <td className="break-words px-3 py-2 font-semibold text-ink">{p.n}</td>
                     <td className="px-3 py-2 text-right tnum font-bold text-signal">{rs(p.p)}</td>
                   </tr>
                 ))}
