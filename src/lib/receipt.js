@@ -1,6 +1,13 @@
-import { rs, qty, timeOf } from "./format";
+import { rs, qty } from "./format";
 import QRCode from "qrcode";
 
+const dateTime = (ts) => {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) +
+    ", " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+const money2 = (v) => "Rs " + (Math.round(v * 100) / 100).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
 /**
@@ -16,13 +23,16 @@ export async function receiptHtml(r) {
   const shop = r.shop || {};
   const isReturn = r.kind === "return";
   const hasFbr = !!r.fbr_invoice_no;
+  const taxRate = +r.tax_rate || 0; // set only when the shop's FBR switch is Test or Live
+  const net = Math.abs(+r.net || 0);
+  const exTax = taxRate ? net / (1 + taxRate / 100) : 0;
 
   let qrImg = "";
   if (hasFbr) {
     try {
       const data = r.fbr_qr || "https://e.fbr.gov.pk/#/Verification?invoice=" + encodeURIComponent(r.fbr_invoice_no);
       const url = await QRCode.toDataURL(data, { margin: 0, width: 180, errorCorrectionLevel: "M" });
-      qrImg = `<img src="${url}" alt="FBR QR" style="width:25mm;height:25mm" />`;
+      qrImg = `<img src="${url}" alt="FBR QR" />`;
     } catch { /* ignore */ }
   }
 
@@ -59,26 +69,30 @@ export async function receiptHtml(r) {
     .tot .grand{font-size:16px;font-weight:800;border-top:2px solid #000;border-bottom:2px solid #000;padding:6px 0;margin-top:4px}
     .pay{font-size:11px;margin-top:6px;border-top:1px dashed #999;padding-top:5px}
     .pay .row{display:flex;justify-content:space-between;padding:1px 0}
-    .fbr{margin-top:10px;border:1px solid #000;border-radius:6px;padding:8px;display:flex;gap:9px;align-items:center}
+    .fbr{margin-top:10px;border:1px solid #000;border-radius:6px;padding:8px}
+    .fbr .top{display:flex;gap:8px;align-items:center}
     .fbr .badge{flex:0 0 auto;text-align:center;border:1.5px solid #000;border-radius:5px;padding:4px 7px}
     .fbr .badge .f{font-size:15px;font-weight:900;letter-spacing:.04em}
     .fbr .badge .d{font-size:6.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
-    .fbr .info{font-size:9.5px;line-height:1.4}
-    .fbr .info .no{font-size:11px;font-weight:800}
-    .fbr .qr{margin-left:auto}
+    .fbr .info{min-width:0;font-size:9.5px;line-height:1.4}
+    .fbr .info .no{font-size:11px;font-weight:800;word-break:break-all}
+    .fbr .qr{text-align:center;margin-top:7px}
+    .fbr .qr img{width:24mm;height:24mm;max-width:100%;image-rendering:pixelated}
+    .fbr .ver{text-align:center;font-size:8.5px;line-height:1.35;margin-top:5px}
     .foot{text-align:center;font-size:10px;color:#333;margin-top:10px;border-top:1px dashed #999;padding-top:7px}
     @media print{body{width:auto}}
+    @media (max-width:230px){body{padding:8px 4px}.shop{font-size:15px}table{font-size:9.5px}th,td{padding:2px 2px}thead th{font-size:8px}td.n{white-space:normal}}
   </style></head><body>
   <div class="head">
     <div class="shop">${esc(shop.receipt_title || r.branch || "Grohub Solutions")}</div>
     ${shop.receipt_address ? `<div class="sub">${esc(shop.receipt_address)}</div>` : ""}
     ${shop.receipt_phone ? `<div class="sub">${esc(shop.receipt_phone)}</div>` : ""}
-    ${shop.strn ? `<div class="sub">STRN ${esc(shop.strn)}${shop.ntn ? " · NTN " + esc(shop.ntn) : ""}</div>` : ""}
+    ${shop.ntn || shop.strn ? `<div class="sub">${[shop.ntn ? "NTN " + esc(shop.ntn) : "", shop.strn ? "STRN " + esc(shop.strn) : ""].filter(Boolean).join(" · ")}</div>` : ""}
   </div>
-  <div class="title">${isReturn ? "Return / Refund" : "Sales Tax Invoice"}</div>
+  <div class="title">${isReturn ? "Return / Refund" : taxRate ? "Sales Tax Invoice" : "Invoice"}</div>
   <div class="meta">
     <span>Invoice <b>${esc(r.invoice_no)}</b></span>
-    <span>${esc(timeOf(r.sold_at))}</span>
+    <span>${esc(dateTime(r.sold_at))}</span>
     ${r.cashier_name ? `<span>Cashier: ${esc(r.cashier_name)}</span>` : ""}
     ${r.customer_name ? `<span>Customer: ${esc(r.customer_name)}</span>` : ""}
   </div>
@@ -91,6 +105,8 @@ export async function receiptHtml(r) {
     <div class="row"><span>Sub-total</span><span>${rs(r.gross)}</span></div>
     ${+r.discount ? `<div class="row"><span>Discount</span><span>- ${rs(r.discount)}</span></div>` : ""}
     <div class="row grand"><span>${isReturn ? "Refund" : "Total"}</span><span>${rs(r.net)}</span></div>
+    ${taxRate ? `<div class="row"><span>Value excl. sales tax</span><span>${money2(exTax)}</span></div>
+    <div class="row"><span>Sales tax ${taxRate}% (included)</span><span>${money2(net - exTax)}</span></div>` : ""}
   </div>
   <div class="pay tnum">
     ${+r.paid_cash ? `<div class="row"><span>Cash</span><span>${rs(r.paid_cash)}</span></div>` : ""}
@@ -100,9 +116,12 @@ export async function receiptHtml(r) {
     ${+r.cash_received ? `<div class="row"><span>Received</span><span>${rs(r.cash_received)}</span></div><div class="row"><span>Change</span><span>${rs(r.cash_received - r.net)}</span></div>` : ""}
   </div>
   ${hasFbr ? `<div class="fbr">
-    <div class="badge"><div class="f">FBR</div><div class="d">Digital Invoice</div></div>
-    <div class="info"><div>FBR Invoice No.</div><div class="no">${esc(r.fbr_invoice_no)}</div><div>Verify at e.fbr.gov.pk</div></div>
+    <div class="top">
+      <div class="badge"><div class="f">FBR</div><div class="d">POS Invoicing</div></div>
+      <div class="info"><div>FBR Invoice No.</div><div class="no">${esc(r.fbr_invoice_no)}</div>${r.fbr_pos_id ? `<div>FBR POS ID: ${esc(r.fbr_pos_id)}</div>` : ""}</div>
+    </div>
     <div class="qr">${qrImg}</div>
+    <div class="ver">Verify on the FBR Tax Asaan app, or SMS<br><b>INV &lt;your CNIC&gt; ${esc(r.fbr_invoice_no)}</b> to <b>9966</b></div>
   </div>` : ""}
   <div class="foot">${esc(shop.receipt_footer || "Exchange or refund within 7 days with this bill. Thank you!")}</div>
   </body></html>`;
