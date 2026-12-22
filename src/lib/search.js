@@ -77,6 +77,38 @@ export function searchProducts(products, query, { limit = 30 } = {}) {
   return scored.slice(0, limit).map((x) => x.p);
 }
 
+/**
+ * Three-field filter for the product grid: keyword (name), barcode, and exact
+ * price. Any blank field is ignored; the rest combine with AND — so "nails" + ""
+ * + "190" returns nail items that cost exactly 190.
+ */
+export function filterProducts(products, { kw = "", barcode = "", price = "", limit = 200 } = {}) {
+  if (!products || !products.length) return [];
+  const words = norm(kw).trim().split(/\s+/).filter(Boolean);
+  const bc = String(barcode).trim();
+  const priceStr = String(price).trim();
+  const priceNum = priceStr === "" ? null : Math.round(Number(priceStr));
+  const out = [];
+  for (const p of products) {
+    if (words.length) {
+      const name = norm(p.n);
+      let ok = true;
+      for (const w of words) {
+        const vars = w.length > 3 && w.endsWith("s") ? [w, w.slice(0, -1)] : w.length >= 3 ? [w, w + "s"] : [w];
+        if (!vars.some((v) => name.includes(v))) { ok = false; break; }
+      }
+      if (!ok) continue;
+    }
+    if (bc && !String(p.b ?? "").includes(bc)) continue;
+    if (priceStr !== "") {
+      if (!Number.isFinite(priceNum) || Math.round(Number(p.p)) !== priceNum) continue;
+    }
+    out.push(p);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** Closest matches for a scan that didn't hit an exact barcode ("did you mean"). */
 export function suggest(products, code, n = 4) {
   const q = norm(code).trim();

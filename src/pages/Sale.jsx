@@ -8,7 +8,7 @@ import Modal from "../components/Modal";
 import { Card, PageHead, Empty } from "../components/ui";
 import { Spinner } from "../components/Loader";
 import { rs, qty, num } from "../lib/format";
-import { searchProducts } from "../lib/search";
+import { searchProducts, filterProducts } from "../lib/search";
 import { buildOfflineReceipt } from "../lib/offline";
 
 const PAY_METHODS = [
@@ -60,9 +60,11 @@ export default function Sale() {
   const [receipt, setReceipt] = useState(null);
   const scanRef = useRef(null);
 
-  // F1 product grid (barcode · description · price only; tap to add)
+  // F1 product grid — three filters (keyword · barcode · price), tap to add
   const [gridOpen, setGridOpen] = useState(false);
-  const [gridTerm, setGridTerm] = useState("");
+  const [gridKw, setGridKw] = useState("");
+  const [gridBc, setGridBc] = useState("");
+  const [gridPrice, setGridPrice] = useState("");
 
   useEffect(() => { setCart([]); setMode("sale"); }, [shop.branch_id]);
 
@@ -109,8 +111,12 @@ export default function Sale() {
 
   const results = useMemo(() => (term.trim() ? searchProducts(products, term, { limit: 24 }) : []), [term, products]);
 
-  // F1 grid rows (searchable; whole catalog)
-  const gridRows = useMemo(() => (gridTerm.trim() ? searchProducts(products, gridTerm, { limit: 200 }) : products.slice(0, 200)), [gridTerm, products]);
+  // F1 grid rows — combined keyword + barcode + price filter (AND)
+  const gridActive = !!(gridKw.trim() || gridBc.trim() || gridPrice.trim());
+  const gridRows = useMemo(
+    () => filterProducts(products, { kw: gridKw, barcode: gridBc, price: gridPrice, limit: 200 }),
+    [gridKw, gridBc, gridPrice, products]
+  );
   function gridPick(p) {
     addProduct(p);
     toast({ type: "ok", text: `Added ${p.n}` });
@@ -361,9 +367,19 @@ export default function Sale() {
         }
       >
         <div className="space-y-3">
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist"><Icon name="search" className="h-4 w-4" /></span>
-            <input autoFocus className="field pl-10" placeholder="Search barcode or description" value={gridTerm} onChange={(e) => setGridTerm(e.target.value)} />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div>
+              <label className="label">Keyword</label>
+              <input autoFocus className="field" placeholder="e.g. nails" value={gridKw} onChange={(e) => setGridKw(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Barcode</label>
+              <input className="field" placeholder="e.g. 6400059" value={gridBc} onChange={(e) => setGridBc(e.target.value)} inputMode="numeric" />
+            </div>
+            <div>
+              <label className="label">Price (Rs)</label>
+              <input className="field" placeholder="e.g. 190" value={gridPrice} onChange={(e) => setGridPrice(e.target.value)} inputMode="numeric" />
+            </div>
           </div>
           <div className="max-h-[56vh] overflow-auto rounded-control border border-line">
             <table className="w-full text-sm">
@@ -385,9 +401,11 @@ export default function Sale() {
               </tbody>
             </table>
           </div>
-          {!gridTerm.trim() && products.length > 200 && (
-            <p className="text-xs text-mist">Showing first 200 — search to find any of {products.length.toLocaleString("en-PK")} products.</p>
-          )}
+          {gridActive && gridRows.length === 0 ? (
+            <p className="text-sm text-mist">No item matches these filters.</p>
+          ) : !gridActive && products.length > 200 ? (
+            <p className="text-xs text-mist">Showing first 200 — use the filters to find any of {products.length.toLocaleString("en-PK")} products.</p>
+          ) : null}
         </div>
       </Modal>
 
