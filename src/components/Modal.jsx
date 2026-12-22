@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import Icon from "./Icon";
 
 /** Centered dialog on desktop, bottom sheet on phones. */
@@ -11,7 +12,8 @@ export default function Modal({ open, onClose, title, children, footer, wide = f
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  // Rendered on <body>: inside the animated page, "fixed" would be measured from the page, not the screen.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button aria-label="Close" onClick={onClose} className="modal-backdrop absolute inset-0 bg-ink/45" />
       <div className={`modal-panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-white/50 bg-white/80 shadow-lift backdrop-blur-xl sm:rounded-2xl ${wide ? "sm:max-w-[760px]" : "sm:max-w-[460px]"}`}>
@@ -24,6 +26,7 @@ export default function Modal({ open, onClose, title, children, footer, wide = f
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="border-t border-line px-5 py-3.5">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

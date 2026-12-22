@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import * as pos from "../lib/pos";
-import { printReceipt } from "../lib/receipt";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
+import ReceiptPreview from "../components/ReceiptPreview";
 import FbrNote, { FbrPill } from "../components/FbrNote";
 import { Spinner, Skeleton } from "../components/Loader";
 import { rs, qty, timeOf, today } from "../lib/format";
@@ -27,6 +27,7 @@ export default function Sales() {
   const bills = rows.filter((r) => r.kind === "sale").length;
 
   const [fbrBusy, setFbrBusy] = useState(false);
+  const [preview, setPreview] = useState(null);
   async function fbrAction(fn) {
     setFbrBusy(true);
     try {
@@ -105,10 +106,10 @@ export default function Sales() {
       )}
 
       <Modal
-        open={!!open}
+        open={!!open && !preview}
         onClose={() => setOpen(null)}
         title={open?.invoice_no ? `Bill ${open.invoice_no}` : "Bill"}
-        footer={open?.id && <button onClick={() => printReceipt(open)} className="btn-quiet focus-ring w-full"><Icon name="print" className="h-4 w-4" /> Print</button>}
+        footer={open?.id && <button onClick={() => setPreview(open)} className="btn-quiet focus-ring w-full"><Icon name="print" className="h-4 w-4" /> Print preview</button>}
       >
         {!open || open.loading ? (
           <Spinner />
@@ -142,6 +143,8 @@ export default function Sales() {
           </div>
         )}
       </Modal>
+
+      <ReceiptPreview bill={preview} onClose={() => setPreview(null)} />
     </>
   );
 }

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../lib/appContext";
 import { useToast } from "../components/Toast";
 import * as pos from "../lib/pos";
-import { printReceipt } from "../lib/receipt";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { Card, PageHead, Empty } from "../components/ui";
 import FbrNote from "../components/FbrNote";
+import ReceiptPreview from "../components/ReceiptPreview";
 import { Spinner } from "../components/Loader";
 import { rs, qty, num } from "../lib/format";
 import { searchProducts, filterProducts } from "../lib/search";
@@ -60,6 +60,7 @@ export default function Sale() {
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [fbrBusy, setFbrBusy] = useState(false);
+  const [preview, setPreview] = useState(null);
   const scanRef = useRef(null);
 
   // F1 product grid — three filters (keyword · barcode · price), tap to add
@@ -422,12 +423,12 @@ export default function Sale() {
       </Modal>
 
       <Modal
-        open={!!receipt}
+        open={!!receipt && !preview}
         onClose={() => setReceipt(null)}
         title={`${receipt?.kind === "return" ? "Return" : "Sale"} ${receipt?.invoice_no || ""}`}
         footer={
           <div className="flex gap-2">
-            <button onClick={() => printReceipt(receipt)} disabled={fbrBusy} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> {fbrBusy ? "Waiting for FBR…" : "Print"}</button>
+            <button onClick={() => setPreview(receipt)} disabled={fbrBusy} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> {fbrBusy ? "Waiting for FBR…" : "Print preview"}</button>
             <button onClick={() => setReceipt(null)} className="btn-primary focus-ring flex-1">New sale</button>
           </div>
         }
@@ -453,6 +454,8 @@ export default function Sale() {
           </div>
         )}
       </Modal>
+
+      <ReceiptPreview bill={preview} onClose={() => setPreview(null)} />
     </>
   );
 }

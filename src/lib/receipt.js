@@ -4,15 +4,15 @@ import QRCode from "qrcode";
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
 /**
- * Open a clean, professional printable receipt in a new window. Works on any
+ * Build a clean, professional printable receipt as HTML (shown in
+ * ReceiptPreview, which prints it). Works on any
  * till printer (the browser rasterises it). When the sale carries FBR digital-
  * invoicing data (fbr_invoice_no + fbr_qr), an FBR section with the invoice
  * number and a scannable QR is printed — this lights up automatically once FBR
  * integration is live; it stays off until then so we never imply compliance we
  * don't have yet.
  */
-export async function printReceipt(r) {
-  if (!r) return;
+export async function receiptHtml(r) {
   const shop = r.shop || {};
   const isReturn = r.kind === "return";
   const hasFbr = !!r.fbr_invoice_no;
@@ -105,9 +105,6 @@ export async function printReceipt(r) {
     <div class="qr">${qrImg}</div>
   </div>` : ""}
   <div class="foot">${esc(shop.receipt_footer || "Exchange or refund within 7 days with this bill. Thank you!")}</div>
-  <script>window.onload=function(){window.print();setTimeout(function(){window.close()},400)}</script>
   </body></html>`;
-
-  const w = window.open("", "_blank", "width=360,height=680");
-  if (w) { w.document.write(html); w.document.close(); }
+  return html;
 }
