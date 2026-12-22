@@ -6,6 +6,7 @@ import { printReceipt } from "../lib/receipt";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { Card, PageHead, Empty } from "../components/ui";
+import FbrNote from "../components/FbrNote";
 import { Spinner } from "../components/Loader";
 import { rs, qty, num } from "../lib/format";
 import { searchProducts, filterProducts } from "../lib/search";
@@ -58,6 +59,7 @@ export default function Sale() {
   const [received, setReceived] = useState("");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [fbrBusy, setFbrBusy] = useState(false);
   const scanRef = useRef(null);
 
   // F1 product grid — three filters (keyword · barcode · price), tap to add
@@ -159,6 +161,14 @@ export default function Sale() {
     try {
       const r = await pos.completeSale(payload, offlineReceipt);
       setReceipt(r);
+      if (r.id && r.fbr_mode && r.fbr_mode !== "off") {
+        // The sale is already saved; only printing waits for the FBR number.
+        setFbrBusy(true);
+        pos.sendToFbr(r).then((done) => {
+          setReceipt((cur) => (cur?.id === done.id ? done : cur));
+          setFbrBusy(false);
+        });
+      }
       toast({ type: "ok", text: `${mode === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
       resetCart();
       loadCatalog();
@@ -415,7 +425,7 @@ export default function Sale() {
         title={`${receipt?.kind === "return" ? "Return" : "Sale"} ${receipt?.invoice_no || ""}`}
         footer={
           <div className="flex gap-2">
-            <button onClick={() => printReceipt(receipt)} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> Print</button>
+            <button onClick={() => printReceipt(receipt)} disabled={fbrBusy} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> {fbrBusy ? "Waiting for FBR…" : "Print"}</button>
             <button onClick={() => setReceipt(null)} className="btn-primary focus-ring flex-1">New sale</button>
           </div>
         }
@@ -437,6 +447,7 @@ export default function Sale() {
               <span>{receipt.kind === "return" ? "Refund" : "Total"}</span>
               <span className="tnum">{rs(receipt.net)}</span>
             </div>
+            <FbrNote bill={receipt} busy={fbrBusy} />
           </div>
         )}
       </Modal>

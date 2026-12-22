@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import { useToast } from "../components/Toast";
@@ -10,7 +10,7 @@ import { Skeleton } from "../components/Loader";
 import { rs, qty, num, today } from "../lib/format";
 import { printLabels } from "../lib/labels";
 
-const BLANK = { name: "", department: "", size: "", color: "", cost_price: "", retail_price: "", commission: "", barcode: "", active: true };
+const BLANK = { name: "", department: "", size: "", color: "", cost_price: "", retail_price: "", commission: "", barcode: "", active: true, pct_code: "", pct_label: "", pct_source: "" };
 
 export default function Products() {
   const { shop } = useApp();
@@ -23,7 +23,7 @@ export default function Products() {
   const [importing, setImporting] = useState(false);
   const fileRef = useRef(null);
 
-  const COLS = ["barcode", "name", "department", "size", "color", "cost_price", "retail_price", "commission", "active"];
+  const COLS = ["barcode", "name", "department", "size", "color", "cost_price", "retail_price", "commission", "active", "pct_code", "pct_label"];
 
   function exportCsv() {
     const esc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -64,7 +64,7 @@ export default function Products() {
       const header = rows[0].map((h) => h.trim().toLowerCase());
       const at = (names) => { for (const n of names) { const i = header.indexOf(n); if (i >= 0) return i; } return -1; };
       const iB = at(["barcode"]), iN = at(["name"]), iD = at(["department"]), iS = at(["size"]), iC = at(["color"]),
-        iCost = at(["cost_price", "cost"]), iRet = at(["retail_price", "sale", "sale_price"]), iCom = at(["commission"]);
+        iCost = at(["cost_price", "cost"]), iRet = at(["retail_price", "sale", "sale_price"]), iCom = at(["commission"]), iPct = at(["pct_code", "fbr_code"]);
       let ok = 0, fail = 0;
       for (const r of rows.slice(1)) {
         const name = (r[iN] || "").trim();
@@ -82,6 +82,7 @@ export default function Products() {
             retail_price: retail,
             commission: num(r[iCom]),
             active: true,
+            pct_code: (r[iPct] || "").replace(/\D/g, "") || undefined, // blank: the server suggests one
           });
           ok++;
         } catch { fail++; }
@@ -118,13 +119,27 @@ export default function Products() {
   const CAP = 500;
   const matched = useMemo(() => {
     const s = query.trim().toLowerCase();
-    return s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s)) : items;
+    return s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s) || p.pct_code === s || (s === "check" && p.pct_source === "department")) : items;
   }, [query, items]);
   const shown = matched.slice(0, CAP);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Suggest the FBR code while the name is typed, unless someone chose one by hand.
+  const pctFor = form && form.pct_source !== "manual" ? `${form.name}|${form.department || ""}|${form.barcode || ""}` : null;
+  useEffect(() => {
+    if (!pctFor || form.name.trim().length < 3) return;
+    let live = true;
+    const t = setTimeout(() => {
+      pos.suggestPct(shop.catalog, form.name.trim(), form.department, form.barcode)
+        .then((s) => live && s && setForm((f) => (f && f.pct_source !== "manual" ? { ...f, ...s } : f)))
+        .catch(() => {}); // no suggestion: the server fills it in later
+    }, 500);
+    return () => { live = false; clearTimeout(t); };
+  }, [pctFor]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function save() {
+    if (form.pct_code && !/^\d{4,8}$/.test(form.pct_code)) return toast({ type: "error", text: "FBR code must be 4 to 8 digits" });
     if (!form.name.trim()) return toast({ type: "error", text: "Name is required" });
     if (num(form.retail_price) <= 0) return toast({ type: "error", text: "Sale price is required" });
     setBusy(true);
@@ -141,6 +156,9 @@ export default function Products() {
         retail_price: num(form.retail_price),
         commission: num(form.commission),
         active: form.active,
+        pct_code: form.pct_code || undefined,
+        pct_label: form.pct_label || undefined,
+        pct_source: form.pct_source || undefined,
       };
       await pos.saveProduct(payload);
       toast({ type: "ok", text: `${form.id ? "Updated" : "Added"} ${payload.name}` });
@@ -177,7 +195,7 @@ export default function Products() {
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
           <Icon name="search" className="h-4 w-4" />
         </span>
-        <input className="field pl-10" placeholder="Search name or barcode" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="field pl-10" placeholder="Search name, barcode or FBR code (type “check” for codes to review)" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       {!q.loading && !q.error && (
@@ -204,6 +222,7 @@ export default function Products() {
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
                   <th className="px-4 py-3 font-semibold">Name</th>
                   <th className="px-4 py-3 font-semibold">Barcode</th>
+                  <th className="px-4 py-3 font-semibold">FBR code</th>
                   <th className="px-4 py-3 text-right font-semibold">Cost</th>
                   <th className="px-4 py-3 text-right font-semibold">Sale</th>
                   <th className="px-4 py-3"></th>
@@ -220,6 +239,10 @@ export default function Products() {
                       <span className="text-xs text-mist">{[p.department, p.size, p.color].filter(Boolean).join(" · ") || "—"}</span>
                     </td>
                     <td className="px-4 py-3 tnum text-mist">{p.barcode}</td>
+                    <td className="px-4 py-3">
+                      <span className="block tnum text-ink">{p.pct_code || "—"}</span>
+                      <span className="flex items-center gap-1.5 text-xs text-mist">{p.pct_label}{p.pct_source === "department" && <Pill tone="warn">Check</Pill>}</span>
+                    </td>
                     <td className="px-4 py-3 text-right tnum text-mist">{rs(p.cost_price)}</td>
                     <td className="px-4 py-3 text-right font-semibold tnum text-ink">{rs(p.retail_price)}</td>
                     <td className="px-4 py-3 text-right">
@@ -280,6 +303,20 @@ export default function Products() {
               <div>
                 <label className="label">Commission</label>
                 <input className="field" inputMode="numeric" value={form.commission} onChange={(e) => set("commission", e.target.value)} />
+              </div>
+              <div>
+                <label className="label">FBR code</label>
+                <input
+                  className="field"
+                  inputMode="numeric"
+                  placeholder="Suggested from the name"
+                  value={form.pct_code || ""}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, "").slice(0, 8);
+                    setForm((f) => ({ ...f, pct_code: v, pct_label: v ? "Set by hand" : "", pct_source: v ? "manual" : "" }));
+                  }}
+                />
+                {form.pct_label && <p className="mt-1 text-xs text-mist">{form.pct_label}{form.pct_source === "department" ? " · please check" : ""}</p>}
               </div>
               <label className="flex items-end gap-2 pb-2.5">
                 <input type="checkbox" className="h-4 w-4 accent-[#D9480F]" checked={form.active} onChange={(e) => set("active", e.target.checked)} />

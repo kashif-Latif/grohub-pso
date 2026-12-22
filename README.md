@@ -23,19 +23,22 @@ Two sign-in modes (Shop and Admin), a branded loading screen, animations, and a 
 All writes go through the database's `pos_*` functions (the tables are read-only to
 the browser), so nothing can be changed except through the same rules Karkhana uses.
 
-## Deploy on Vercel (first time)
-1. Put this folder in a **new GitHub repo**, e.g. `grohub-pos`.
-2. Vercel → **Add New → Project** → import that repo.
-   Framework is detected as **Vite**; leave build settings as they are.
-3. Before clicking Deploy, open **Environment Variables** and add:
-   | Name | Value |
-   |---|---|
-   | `VITE_SUPABASE_URL` | `https://ozkhkhlwjblzgwmjbdde.supabase.co` |
-   | `VITE_SUPABASE_ANON_KEY` | the same value as `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the Karkhana Vercel project (or Supabase → Project Settings → API → anon public) |
-4. Click **Deploy**.
-5. Optional: Settings → Domains → add e.g. `pos.yourdomain.com`.
+## Update the live site
+1. Unzip this project. GitHub does not unpack zips.
+2. Open the POS repo on GitHub → **Add file → Upload files**, drag in everything
+   from the unzipped folder (`src`, `public`, `package.json` and the rest), then **Commit changes**.
+3. Vercel builds it by itself. When it is ready, refresh the till twice.
 
-The anon key is meant to be public. The database rules (RLS) protect the data.
+First time on a new Vercel account: **Add New → Project** → import the repo → **Deploy**.
+No environment variables are needed.
+
+## FBR
+Settings are in **FBR** (admins only), one switch per shop: Off, Test or Live.
+- Bills are sent by the Supabase Edge Function `pos-fbr`. Its secrets are
+  `FBR_LIVE_TOKEN_<POS ID>` for each registered POS and `FBR_TEST_TOKEN` for Test mode.
+  Never put these tokens in this project or on GitHub.
+- Every product carries its own FBR (PCT) code, suggested from its name. Change it in **Products → Edit**.
+- Stop billing in Nimbus at a shop before switching it to Live, or sales are reported twice.
 
 ## Run on your PC
 ```

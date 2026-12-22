@@ -6,6 +6,7 @@ import { printReceipt } from "../lib/receipt";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
+import FbrNote, { FbrPill } from "../components/FbrNote";
 import { Spinner, Skeleton } from "../components/Loader";
 import { rs, qty, timeOf, today } from "../lib/format";
 
@@ -17,13 +18,26 @@ function payLabel(s) {
 }
 
 export default function Sales() {
-  const { shop } = useApp();
+  const { shop, isAdmin } = useApp();
   const [date, setDate] = useState(today());
   const [open, setOpen] = useState(null);
   const q = useAsync(() => pos.salesOfDay(shop.branch_id, date), [shop.branch_id, date]);
   const rows = q.data || [];
   const net = rows.reduce((t, r) => t + +r.net, 0);
   const bills = rows.filter((r) => r.kind === "sale").length;
+
+  const [fbrBusy, setFbrBusy] = useState(false);
+  async function fbrAction(fn) {
+    setFbrBusy(true);
+    try {
+      setOpen(await fn());
+    } catch (e) {
+      setOpen((cur) => ({ ...cur, fbr_error: e.message }));
+    } finally {
+      setFbrBusy(false);
+      q.reload();
+    }
+  }
 
   async function openBill(id) {
     setOpen({ loading: true });
@@ -75,6 +89,7 @@ export default function Sales() {
                     <td className="px-4 py-3 font-semibold text-ink">
                       {r.kind === "return" ? <span className="text-danger">↩ {r.invoice_no}</span> : r.invoice_no}
                       {r.was_offline && <span className="ml-2 align-middle"><Pill tone="warn">Offline</Pill></span>}
+                      <FbrPill bill={r} />
                     </td>
                     <td className="px-4 py-3 text-mist">{timeOf(r.sold_at)}</td>
                     <td className="px-4 py-3 text-mist">{r.customer_name || "—"}</td>
@@ -117,6 +132,13 @@ export default function Sales() {
               <span>{open.kind === "return" ? "Refund" : "Total"}</span>
               <span className="tnum">{rs(open.net)}</span>
             </div>
+            <FbrNote
+              bill={open}
+              busy={fbrBusy}
+              isAdmin={isAdmin}
+              onSend={() => fbrAction(() => pos.sendToFbr(open))}
+              onResolve={(number) => fbrAction(() => pos.resolveFbr(open.id, number))}
+            />
           </div>
         )}
       </Modal>

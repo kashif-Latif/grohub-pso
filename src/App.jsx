@@ -16,6 +16,7 @@ import Ledger from "./pages/Ledger";
 import Expenses from "./pages/Expenses";
 import DayClose from "./pages/DayClose";
 import Reports from "./pages/Reports";
+import Fbr from "./pages/Fbr";
 
 export default function App() {
   const [session, setSession] = useState(undefined);
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="expenses" element={<Expenses />} />
         <Route path="closing" element={<DayClose />} />
         <Route path="reports" element={<Reports />} />
+        <Route path="fbr" element={<Fbr />} />
       </Route>
       <Route path="*" element={<Navigate to={session ? "/till" : "/login"} replace />} />
     </Routes>

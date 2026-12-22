@@ -70,6 +70,9 @@ export async function catalogFresh(branch) {
   return data;
 }
 export const saveProduct = (p) => rpc("pos_save_product", { p });
+/** FBR (PCT) code suggested from an item's description. */
+export const suggestPct = (catalog, name, department, barcode) =>
+  rpc("pos_pct_suggest", { p_catalog: catalog, p_name: name, p_dept: department || null, p_barcode: barcode || null });
 export const adjustStock = (branch, product, newQty, reason) =>
   rpc("pos_adjust_stock", { p_branch: branch, p_product: product, p_new_qty: newQty, p_reason: reason });
 export const stockEverywhere = (product) => rpc("pos_stock_everywhere", { p_product: product });
@@ -95,11 +98,41 @@ export async function completeSale(payload, offlineReceipt) {
   }
 }
 
+/* ---- FBR ---- */
+// FBR refuses connections from the database's Mumbai region, so the server
+// function must run in Singapore.
+const FBR_REGION = "ap-southeast-1";
+
+/** Report a saved bill to FBR and return it with its FBR number and status.
+ *  Never throws: the sale is already saved, and Head Office can resend it from
+ *  Shop sales. The server decides whether a bill may be sent, so calling twice
+ *  can't report it twice. */
+export async function sendToFbr(r) {
+  if (!r?.id || !r.fbr_mode || r.fbr_mode === "off" || r.fbr_invoice_no) return r;
+  try {
+    const { data, error } = await supabase.functions.invoke("pos-fbr", { body: { sale_id: r.id }, region: FBR_REGION });
+    if (error) throw error;
+    if (data.mode === "test") return { ...r, fbr_test: data };
+    if (data.status === "sent") return { ...r, fbr_status: "sent", fbr_invoice_no: data.fbr_invoice_no, fbr_qr: data.fbr_invoice_no };
+    return { ...r, fbr_status: data.status, fbr_error: data.detail };
+  } catch {
+    return { ...r, fbr_status: "unknown", fbr_error: "Could not reach the FBR service" };
+  }
+}
+export const fbrSettings = () => rpc("pos_fbr_settings");
+export const saveFbr = (s) =>
+  rpc("pos_fbr_save", {
+    p_branch: s.branch_id, p_mode: s.mode, p_pos_id: s.pos_id || null, p_test_pos_id: s.test_pos_id || null,
+    p_tax_rate: Number(s.tax_rate), p_pct_code: s.pct_code || null,
+  });
+/** Settle a bill FBR never answered for: pass its FBR number, or null to allow resending. */
+export const resolveFbr = (saleId, number) => rpc("pos_fbr_resolve", { p_sale: saleId, p_number: number });
+
 /** Replay every sale held offline. Safe to call any time; dedupes on client_id.
  *  After posting, flag the sale as offline so the portal can show it. */
 export const syncSales = () =>
   runSync(async (payload) => {
-    const r = await rpc("pos_complete_sale", { p: payload });
+    const r = await sendToFbr(await rpc("pos_complete_sale", { p: payload }));
     try { await supabase.rpc("pos_set_offline", { p_client_id: payload.client_id }); } catch { /* flag is cosmetic */ }
     return r;
   });
@@ -110,7 +143,7 @@ export const salesOfDay = (branch, date) =>
   read(
     supabase
       .from("pos_sales")
-      .select("id,invoice_no,kind,sale_date,sold_at,customer_name,items,gross,discount,net,paid_cash,paid_card,paid_jazzcash,paid_credit,cashier_name,was_offline")
+      .select("id,invoice_no,kind,sale_date,sold_at,customer_name,items,gross,discount,net,paid_cash,paid_card,paid_jazzcash,paid_credit,cashier_name,was_offline,fbr_status,fbr_invoice_no")
       .eq("branch_id", branch)
       .eq("sale_date", date)
       .order("id", { ascending: false }),
@@ -162,7 +195,7 @@ export async function productsOf(catalog) {
     const rows = await read(
       supabase
         .from("pos_products")
-        .select("id,catalog,barcode,name,department,size,color,cost_price,retail_price,commission,active")
+        .select("id,catalog,barcode,name,department,size,color,cost_price,retail_price,commission,active,pct_code,pct_label,pct_source")
         .eq("catalog", catalog)
         .order("name")
         .range(from, from + page - 1),
