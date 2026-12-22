@@ -119,12 +119,25 @@ export async function sendToFbr(r) {
     return { ...r, fbr_status: "unknown", fbr_error: "Could not reach the FBR service" };
   }
 }
-export const fbrSettings = () => rpc("pos_fbr_settings");
-export const saveFbr = (s) =>
-  rpc("pos_fbr_save", {
+export const fbrOverview = () => rpc("pos_fbr_overview");
+/** How many bills FBR has not accepted, for the menu badge. */
+export const fbrAlerts = () => rpc("pos_fbr_alerts");
+/** Which FBR tokens are saved on the server (yes/no only, never the token). */
+export async function fbrTokens() {
+  const { data, error } = await supabase.functions.invoke("pos-fbr", { body: { check: true }, region: FBR_REGION });
+  if (error) throw error;
+  return data;
+}
+export async function saveFbr(s) {
+  await rpc("pos_bill_details_save", {
+    p_branch: s.branch_id, p_address: s.receipt_address || null, p_phone: s.receipt_phone || null,
+    p_ntn: s.ntn || null, p_strn: s.strn || null, p_footer: s.receipt_footer || null,
+  });
+  return rpc("pos_fbr_save", {
     p_branch: s.branch_id, p_mode: s.mode, p_pos_id: s.pos_id || null, p_test_pos_id: s.test_pos_id || null,
     p_tax_rate: Number(s.tax_rate), p_pct_code: s.pct_code || null,
   });
+}
 /** Settle a bill FBR never answered for: pass its FBR number, or null to allow resending. */
 export const resolveFbr = (saleId, number) => rpc("pos_fbr_resolve", { p_sale: saleId, p_number: number });
 

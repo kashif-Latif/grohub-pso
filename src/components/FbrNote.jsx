@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pill } from "./ui";
+import { explainFbr } from "../lib/fbrHelp";
 
 /** Small FBR marker for the bills list. Silent for shops not on FBR. */
 export function FbrPill({ bill }) {
@@ -23,10 +24,13 @@ export default function FbrNote({ bill, busy, isAdmin, onSend, onResolve }) {
     const ok = bill.fbr_test.status === "sent";
     return (
       <p className={`mt-3 text-sm font-semibold ${ok ? "text-ok" : "text-danger"}`}>
-        {ok ? `FBR test passed · ${bill.fbr_test.fbr_invoice_no}` : `FBR test failed · ${bill.fbr_test.detail}`}
+        {ok ? `FBR test passed · ${bill.fbr_test.fbr_invoice_no}` : `FBR test failed · ${explainFbr(bill.fbr_test.detail)}`}
       </p>
     );
   }
+
+  if (bill.fbr_status === "before_go_live")
+    return <p className="mt-3 text-sm font-semibold text-mist">Made before this shop went live, so it is not sent to FBR.</p>;
 
   const stuck = bill.fbr_status === "unknown" || bill.fbr_status === "sending";
   return (
@@ -36,7 +40,7 @@ export default function FbrNote({ bill, busy, isAdmin, onSend, onResolve }) {
           ? "FBR did not answer, so this bill may or may not be recorded. Head Office must check it."
           : bill.fbr_status === "failed" ? "FBR did not accept this bill." : "This bill is not reported to FBR yet."}
       </p>
-      {bill.fbr_error && <p className="break-words text-xs text-mist">{bill.fbr_error}</p>}
+      {bill.fbr_error && <p className="break-words text-xs text-mist">{explainFbr(bill.fbr_error)}</p>}
       {!stuck && onSend && <button onClick={onSend} className="btn-primary focus-ring h-10 px-4 text-sm">Send to FBR</button>}
       {stuck && isAdmin && onResolve && (
         <div className="space-y-2">

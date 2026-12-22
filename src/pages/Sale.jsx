@@ -4,7 +4,8 @@ import { useToast } from "../components/Toast";
 import * as pos from "../lib/pos";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
-import { Card, PageHead, Empty } from "../components/ui";
+import { Card, PageHead } from "../components/ui";
+import LiveBill from "../components/LiveBill";
 import FbrNote from "../components/FbrNote";
 import ReceiptPreview from "../components/ReceiptPreview";
 import { Spinner } from "../components/Loader";
@@ -62,6 +63,8 @@ export default function Sale() {
   const [fbrBusy, setFbrBusy] = useState(false);
   const [preview, setPreview] = useState(null);
   const scanRef = useRef(null);
+  const [last, setLast] = useState(null); // article just added, highlighted on the bill
+  const focusScan = () => scanRef.current?.focus();
 
   // F1 product grid — three filters (keyword · barcode · price), tap to add
   const [gridOpen, setGridOpen] = useState(false);
@@ -87,6 +90,8 @@ export default function Sale() {
 
   function addProduct(p) {
     if (!p) return;
+    setLast({ id: p.id });
+    // Scanned again, now or later: the quantity goes up on the line it already has.
     setCart((c) => {
       const i = c.findIndex((l) => l.id === p.id);
       if (i >= 0) { const nc = [...c]; nc[i] = { ...nc[i], qty: nc[i].qty + 1 }; return nc; }
@@ -103,6 +108,11 @@ export default function Sale() {
     else if (results.length === 1) { addProduct(results[0]); setTerm(""); }
     else if (results.length === 0) { toast({ type: "error", text: `No item matching "${code}"` }); }
     scanRef.current?.focus();
+  }
+  function scanCode(code) {
+    const p = byBarcode.get(code);
+    if (p) addProduct(p);
+    else toast({ type: "error", text: `No item matching "${code}"` });
   }
   function pick(p) {
     addProduct(p);
@@ -181,6 +191,7 @@ export default function Sale() {
   }
   function resetCart() {
     setCart([]);
+    setLast(null);
     setDiscount("");
     setReason("");
     setCustomer("");
@@ -199,7 +210,7 @@ export default function Sale() {
           {["sale", "return"].map((m) => (
             <button
               key={m}
-              onClick={() => setMode(m)}
+              onClick={() => { setMode(m); focusScan(); }}
               className={`focus-ring h-11 rounded-[8px] px-5 text-base font-semibold capitalize transition-colors ${mode === m ? "bg-white text-ink shadow-card" : "text-mist"}`}
             >
               {m === "sale" ? "Sale" : "Return"}
@@ -208,7 +219,7 @@ export default function Sale() {
         </div>
       </PageHead>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_minmax(360px,420px)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:grid-rows-[auto_1fr]">
         {/* Left: one scan+search bar */}
         <div className="space-y-4">
           {mode === "return" && (
@@ -274,37 +285,21 @@ export default function Sale() {
           </Card>
         </div>
 
-        {/* Right: cart + pay */}
-        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card className="!p-0">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h3 className="text-md font-bold text-ink">Cart</h3>
-              {cart.length > 0 && <button onClick={resetCart} className="text-sm font-semibold text-danger hover:underline">Clear</button>}
+        {/* Right: the bill, building up as items are scanned */}
+        <div className="lg:sticky lg:top-20 lg:row-span-2 lg:self-start">
+          <Card className="flex flex-col overflow-hidden !p-0 lg:h-[calc(100vh-184px)] lg:min-h-[440px]">
+            <LiveBill shop={shop} cart={cart} last={last} isReturn={mode === "return"} gross={gross} disc={disc} total={total}
+              onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} />
+            <div className="p-4 pt-3">
+              <button onClick={submit} disabled={busy || cart.length === 0} className={`focus-ring h-14 w-full text-xl font-extrabold ${mode === "return" ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
+                {busy ? "Saving…" : mode === "return" ? `Refund ${rs(total)}` : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
+              </button>
             </div>
-            {cart.length === 0 ? (
-              <Empty icon="cart" title="No items yet" hint="Scan a barcode or press F1" />
-            ) : (
-              <ul className="max-h-[42vh] divide-y divide-line overflow-y-auto">
-                {cart.map((l) => (
-                  <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-md font-semibold text-ink">{l.n}</p>
-                      <p className="truncate text-xs text-mist">{rs(l.p)} · {l.b}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button onClick={() => setLineQty(l.id, l.qty - 1)} className="press flex h-11 w-11 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper"><Icon name="minus" className="h-6 w-6" /></button>
-                      <input className="h-11 w-14 rounded-lg border border-line text-center text-lg font-bold tnum" value={l.qty} onChange={(e) => setLineQty(l.id, num(e.target.value))} inputMode="numeric" />
-                      <button onClick={() => setLineQty(l.id, l.qty + 1)} className="press flex h-11 w-11 items-center justify-center rounded-lg border border-line text-ink hover:bg-paper"><Icon name="plus" className="h-6 w-6" /></button>
-                    </div>
-                    <span className="w-20 shrink-0 text-right text-md font-bold tnum text-ink">{rs(l.p * l.qty)}</span>
-                    <button onClick={() => remove(l.id)} className="flex h-9 w-9 items-center justify-center text-mist hover:text-danger"><Icon name="trash" className="h-5 w-5" /></button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </Card>
+        </div>
 
-          <Card className="space-y-3">
+        {/* Left, below the scan bar: discount and payment */}
+        <Card className="space-y-3 lg:self-start">
             {mode === "sale" && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -328,7 +323,7 @@ export default function Sale() {
               <>
                 <div className="flex flex-wrap gap-2">
                   {PAY_METHODS.map((m) => (
-                    <button key={m.key} onClick={() => setMethod(m.key)} className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${method === m.key ? "bg-signal text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"}`}>{m.label}</button>
+                    <button key={m.key} onClick={() => { setMethod(m.key); focusScan(); }} className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${method === m.key ? "bg-signal text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"}`}>{m.label}</button>
                   ))}
                 </div>
                 {method === "cash" && (
@@ -350,18 +345,7 @@ export default function Sale() {
                 )}
               </>
             )}
-
-            <div className="space-y-1 border-t border-line pt-3 text-base">
-              <div className="flex justify-between text-mist"><span>Gross</span><span className="tnum">{rs(gross)}</span></div>
-              {disc > 0 && <div className="flex justify-between text-mist"><span>Discount</span><span className="tnum">-{rs(disc)}</span></div>}
-              <div className="flex justify-between text-xl font-extrabold text-ink"><span>{mode === "return" ? "Refund" : "Total"}</span><span className="tnum">{rs(total)}</span></div>
-            </div>
-
-            <button onClick={submit} disabled={busy || cart.length === 0} className={`focus-ring h-16 w-full text-xl font-extrabold ${mode === "return" ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
-              {busy ? "Saving…" : mode === "return" ? `Refund ${rs(total)}` : `Charge ${rs(total)}`}
-            </button>
-          </Card>
-        </div>
+        </Card>
       </div>
 
       {/* F1 product grid — barcode · description · price, tap to add */}

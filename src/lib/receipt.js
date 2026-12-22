@@ -79,7 +79,7 @@ export async function receiptHtml(r) {
     .fbr .qr{text-align:center;margin-top:7px}
     .fbr .qr img{width:24mm;height:24mm;max-width:100%;image-rendering:pixelated}
     .fbr .ver{text-align:center;font-size:8.5px;line-height:1.35;margin-top:5px}
-    .foot{text-align:center;font-size:10px;color:#333;margin-top:10px;border-top:1px dashed #999;padding-top:7px}
+    .foot{white-space:pre-line;font-size:11px;font-weight:600;line-height:1.45;margin-top:10px;border-top:1px dashed #999;padding-top:7px}
     @media print{body{width:auto}}
     @media (max-width:230px){body{padding:8px 4px}.shop{font-size:15px}table{font-size:9.5px}th,td{padding:2px 2px}thead th{font-size:8px}td.n{white-space:normal}}
   </style></head><body>

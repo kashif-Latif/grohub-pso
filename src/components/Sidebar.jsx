@@ -1,9 +1,11 @@
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { NAV_GROUPS } from "../config/nav";
+import { fbrAlerts } from "../lib/pos";
 import Icon from "./Icon";
 import Logo from "./Logo";
 
-function Item({ item, onNavigate }) {
+function Item({ item, badge, onNavigate }) {
   return (
     <NavLink
       to={item.to}
@@ -19,6 +21,7 @@ function Item({ item, onNavigate }) {
     >
       <Icon name={item.icon} className="h-6 w-6 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {badge > 0 && <span className="rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">{badge}</span>}
     </NavLink>
   );
 }
@@ -52,6 +55,16 @@ function ShopSwitcher({ shops, branchId, onShopChange }) {
 
 export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onShopChange, isAdmin }) {
   const current = shops.find((s) => Number(s.branch_id) === Number(branchId));
+  const [fbrCount, setFbrCount] = useState(0);
+  const { pathname } = useLocation();
+  // Bills FBR has not accepted: checked on every screen change and every 5 minutes.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const check = () => fbrAlerts().then(setFbrCount).catch(() => {});
+    check();
+    const t = setInterval(check, 300000);
+    return () => clearInterval(t);
+  }, [isAdmin, pathname]);
   return (
     <>
       {open && <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-30 bg-ink/40 lg:hidden" />}
@@ -73,7 +86,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
               <p className="eyebrow mb-1.5 px-3">{group.label}</p>
               <div className="space-y-0.5">
                 {group.items.map((item) => (
-                  <Item key={item.key} item={item} onNavigate={onClose} />
+                  <Item key={item.key} item={item} badge={item.key === "fbr" ? fbrCount : 0} onNavigate={onClose} />
                 ))}
               </div>
             </div>
