@@ -341,7 +341,7 @@ body {
 .press:active { transform: scale(0.985); }
 
 /* Numeric columns line up */
-.tnum { font-variant-numeric: tabular-nums; }
+.tnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
   .splash-scan, .brand-splash, .skeleton::after, .toast, .modal-backdrop, .modal-panel, .page-enter { animation: none; }

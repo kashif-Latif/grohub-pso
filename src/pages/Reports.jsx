@@ -147,7 +147,7 @@ const SHOW = 1000;
 
 function fmt(c, v) {
   if (v == null || v === "") return "—";
-  if (c.t === "money") return rs(v);
+  if (c.t === "money" || c.t === "rate") return rs(v);
   if (c.t === "qty") return qty(v);
   if (c.t === "pct") return `${v}%`;
   if (c.t === "date") return longDate(String(v).slice(0, 10));
@@ -209,7 +209,14 @@ export default function Reports() {
       </PageHead>
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <Card className="h-fit space-y-3 !p-3">
+        <select className="field lg:hidden" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Report">
+          {GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.items.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <Card className="hidden h-fit space-y-3 !p-3 lg:block">
           {GROUPS.map((g) => (
             <div key={g.label}>
               <p className="px-2 text-xs font-semibold uppercase tracking-wide text-mist">{g.label}</p>
@@ -259,7 +266,7 @@ export default function Reports() {
                         {rows.slice(0, SHOW).map((x, i) => (
                           <tr key={i} className="border-b border-line/70 hover:bg-paper/60">
                             {cols.map((c) => (
-                              <td key={c.k} className={`px-3 py-2 ${c.t === "text" ? "text-ink" : c.t === "date" ? "whitespace-nowrap text-mist" : "text-right tnum"} ${c.t === "money" && num(x[c.k]) < 0 ? "text-danger" : ""}`}>{fmt(c, x[c.k])}</td>
+                              <td key={c.k} className={`px-3 py-2 ${c.t === "text" ? "text-ink" : c.t === "date" ? "whitespace-nowrap text-mist" : "text-right tnum"} ${(c.t === "money" || c.t === "rate") && num(x[c.k]) < 0 ? "text-danger" : ""}`}>{fmt(c, x[c.k])}</td>
                             ))}
                           </tr>
                         ))}

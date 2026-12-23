@@ -15,8 +15,8 @@ import { useDebounced } from "../lib/useDebounced";
 const FILTERS = [["all", "All"], ["instock", "In stock"], ["zero", "Zero"], ["minus", "Minus"]];
 const COLS = [
   { k: "b", l: "Barcode", t: "text" }, { k: "n", l: "Article", t: "text" }, { k: "d", l: "Department", t: "text" },
-  { k: "s", l: "Size", t: "text" }, { k: "c", l: "Colour", t: "text" }, { k: "cost", l: "Cost", t: "money" },
-  { k: "p", l: "Price", t: "money" }, { k: "q", l: "Stock", t: "qty" },
+  { k: "s", l: "Size", t: "text" }, { k: "c", l: "Colour", t: "text" }, { k: "cost", l: "Cost", t: "rate" },
+  { k: "p", l: "Price", t: "rate" }, { k: "q", l: "Stock", t: "qty" },
 ];
 
 /** Shop stock: only one page of articles is loaded (100 by default); the server searches all 19k. */

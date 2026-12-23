@@ -44,7 +44,7 @@ export default function Products() {
         all.push(...r.rows);
         if (all.length >= r.total || !r.rows.length) break;
       }
-      const columns = COLS.map((c) => ({ k: c, l: c, t: ["cost_price", "retail_price", "commission"].includes(c) ? "money" : "text" }));
+      const columns = COLS.map((c) => ({ k: c, l: c, t: ["cost_price", "retail_price", "commission"].includes(c) ? "rate" : "text" }));
       const meta = { title: `Products ${shop.catalog}`, subtitle: `${all.length} products · ${today()}`, columns, rows: all, file: `${shop.catalog} products ${today()}` };
       await (kind === "pdf" ? exportPdf({ ...meta, columns: columns.filter((c) => !["active", "pct_label", "commission"].includes(c.k)) }) : exportXlsx(meta));
     } catch (e) {

@@ -171,7 +171,7 @@ export default function StockCount() {
 
   return (
     <>
-      <PageHead title="Stock count" subtitle={`${shop.name} · count the shelves, then Head Office approves`} />
+      <PageHead title="Stock count" subtitle={`${shop.name} · count the shelves, then the manager or Head Office approves`} />
 
       {cur.error ? (
         <ErrorNote error={cur.error} onRetry={cur.reload} />
@@ -185,7 +185,7 @@ export default function StockCount() {
               <li>Start the count. Selling can carry on as normal.</li>
               <li>Scan every article on the shelves. Scan again to add one more, or set a number.</li>
               <li>Submit when the whole shop is done.</li>
-              <li>Head Office reviews what's short or extra and approves. Stock is then corrected.</li>
+              <li>The manager or Head Office reviews what's short or extra and approves. Stock is then corrected.</li>
             </ol>
             <p className="mt-3 rounded-control bg-signal-soft/70 px-3 py-2 text-sm font-semibold text-signal">
               Anything not scanned is counted as 0 when the count is approved.

@@ -32,15 +32,15 @@ export function Stat({ label, value, sub, icon, tone = "ink" }) {
     plain: "bg-paper text-mist",
   };
   return (
-    <div className="card rise flex items-center gap-3.5 p-4">
+    <div className="card rise flex min-w-0 items-center gap-2.5 p-3 sm:gap-3.5 sm:p-4">
       {icon && (
-        <span className={`facet flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
-          <Icon name={icon} className="h-6 w-6" />
+        <span className={`facet flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12 ${tones[tone]}`}>
+          <Icon name={icon} className="h-5 w-5 sm:h-6 sm:w-6" />
         </span>
       )}
       <div className="min-w-0">
         <p className="truncate text-xs font-semibold uppercase tracking-wide text-mist">{label}</p>
-        <p className="mt-0.5 whitespace-nowrap text-xl font-extrabold text-ink">{value}</p>
+        <p className="mt-0.5 truncate whitespace-nowrap text-lg font-extrabold text-ink sm:text-xl">{value}</p>
         {sub && <p className="truncate text-xs text-mist">{sub}</p>}
       </div>
     </div>

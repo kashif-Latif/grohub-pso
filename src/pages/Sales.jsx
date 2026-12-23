@@ -205,7 +205,7 @@ export default function Sales() {
         title={open?.invoice_no ? `Bill ${open.invoice_no}` : "Bill"}
         footer={open?.id && (
           <div className="flex gap-2">
-            <button onClick={() => setPreview(open)} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> Reprint / preview</button>
+            <button onClick={() => setPreview(open)} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> Reprint<span className="hidden sm:inline"> / preview</span></button>
             {isAdmin && open.kind === "sale" && <button onClick={() => setEditing(open)} className="btn-primary focus-ring flex-1"><Icon name="edit" className="h-4 w-4" /> Edit bill</button>}
           </div>
         )}

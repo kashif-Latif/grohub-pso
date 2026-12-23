@@ -1,6 +1,6 @@
 /**
  * Excel (.xlsx) and PDF export for any table: { columns: [{k, l, t}], rows: [...] }.
- * t = text | date | qty | money | pct. The heavy libraries load only when a
+ * t = text | date | qty | money | rate (a unit price: shown as money, never totalled) | pct. The heavy libraries load only when a
  * file is actually exported, so they never slow down the till.
  */
 const fmtMoney = (v) => (v == null || v === "" ? "" : Number(v).toLocaleString("en-PK", { maximumFractionDigits: 2 }));
@@ -9,7 +9,7 @@ const fmtDate = (v) => {
   const d = new Date(String(v).length === 10 ? `${v}T00:00:00` : v);
   return isNaN(d) ? String(v) : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 };
-const isNum = (t) => t === "money" || t === "qty" || t === "pct";
+const isNum = (t) => t === "money" || t === "qty" || t === "pct" || t === "rate";
 
 export function totalsOf(columns, rows) {
   const t = {};
@@ -47,7 +47,7 @@ export async function exportPdf({ title, subtitle, columns, rows, file }) {
   doc.setFontSize(14);
   doc.text(title, 40, 40);
   if (subtitle) { doc.setFontSize(9); doc.setTextColor(110); doc.text(subtitle, 40, 56); doc.setTextColor(0); }
-  const cell = (c, v) => (v == null || v === "" ? "" : c.t === "money" ? fmtMoney(v) : c.t === "qty" ? fmtMoney(v) : c.t === "pct" ? `${v}%` : c.t === "date" ? fmtDate(v) : String(v));
+  const cell = (c, v) => (v == null || v === "" ? "" : c.t === "money" || c.t === "rate" ? fmtMoney(v) : c.t === "qty" ? fmtMoney(v) : c.t === "pct" ? `${v}%` : c.t === "date" ? fmtDate(v) : String(v));
   const tot = totalsOf(columns, rows);
   autoTable(doc, {
     startY: subtitle ? 66 : 52,

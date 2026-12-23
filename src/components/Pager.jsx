@@ -18,12 +18,12 @@ export default function Pager({ total = 0, offset, limit, onChange, busy }) {
         {from.toLocaleString("en-PK")}–{to.toLocaleString("en-PK")} <span className="font-normal text-mist">of {total.toLocaleString("en-PK")}</span>
       </span>
       {busy && <span className="h-3 w-3 animate-spin rounded-full border-2 border-signal border-t-transparent" />}
-      <div className="ml-auto flex items-center gap-1.5">
-        <select className="field h-9 w-auto py-0" value={limit} onChange={(e) => go(0, Number(e.target.value))} title="Rows per page">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <select className="field h-9 w-auto py-0 pr-7" value={limit} onChange={(e) => go(0, Number(e.target.value))} title="Rows per page">
           {PAGE_SIZES.map((n) => <option key={n} value={n}>{n.toLocaleString("en-PK")} rows</option>)}
         </select>
         <form onSubmit={(e) => { e.preventDefault(); const n = Number(jump.replace(/\D/g, "")); if (n) go(n - 1); setJump(""); }} className="flex">
-          <input className="field h-9 w-24 py-0" inputMode="numeric" placeholder="Go to row" value={jump} onChange={(e) => setJump(e.target.value)} />
+          <input className="field h-9 w-[5.5rem] py-0" inputMode="numeric" placeholder="Go to row" value={jump} onChange={(e) => setJump(e.target.value)} />
         </form>
         <button type="button" disabled={offset <= 0 || busy} onClick={() => go(offset - limit)} className="btn-quiet focus-ring h-9 px-2.5" aria-label="Previous">
           <Icon name="return" className="h-4 w-4" />

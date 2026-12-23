@@ -146,7 +146,7 @@ export default function DayClose() {
                           <td className="px-3 py-1 font-semibold text-ink tnum">{d >= 10 ? `Rs ${d.toLocaleString("en-PK")}` : `Rs ${d} coin`}</td>
                           <td className="px-2 py-1 text-center">
                             <input className="h-9 w-20 rounded-lg border border-line bg-tint-amber/30 text-center font-bold tnum focus:border-signal focus:outline-none" inputMode="numeric"
-                              value={notes[d] ?? ""} placeholder="0" autoFocus={i === 0}
+                              value={notes[d] ?? ""} placeholder="0" autoFocus={i === 0 && window.matchMedia("(min-width: 1024px)").matches}
                               onChange={(e) => setNotes((n) => ({ ...n, [d]: e.target.value.replace(/\D/g, "") }))}
                               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.closest("tr")?.nextElementSibling?.querySelector("input")?.focus(); } }} />
                           </td>

@@ -325,7 +325,7 @@ export default function Sale() {
         <div className="space-y-4">
           <Card>
             <form onSubmit={onEnter} className="flex gap-2">
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mist">
                   <Icon name="barcode" className="h-7 w-7" />
                 </span>
@@ -341,14 +341,14 @@ export default function Sale() {
               <button
                 type="button"
                 onClick={() => setGridOpen(true)}
-                className="btn-quiet focus-ring h-14 shrink-0 px-4 text-base font-semibold"
+                className="btn-quiet focus-ring h-14 shrink-0 px-3 text-base font-semibold sm:px-4"
                 title="All products (F1)"
               >
                 <Icon name="grid" className="h-5 w-5" />
                 <span className="hidden sm:inline">Products</span>
-                <kbd className="ml-1 rounded bg-paper px-1.5 py-0.5 text-xs font-bold text-mist">F1</kbd>
+                <kbd className="ml-1 hidden rounded bg-paper px-1.5 py-0.5 text-xs font-bold text-mist sm:inline">F1</kbd>
               </button>
-              <button className="btn-primary focus-ring h-14 px-6 text-lg" type="submit">Add</button>
+              <button className="btn-primary focus-ring h-14 px-4 text-lg sm:px-6" type="submit">Add</button>
             </form>
 
             {catState === "empty" && (

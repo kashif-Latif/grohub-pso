@@ -88,24 +88,31 @@ export default function ShopLogins() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
-                  <th className="px-4 py-3 font-semibold">Shop</th>
+                  <th className="hidden px-4 py-3 font-semibold sm:table-cell">Shop</th>
                   <th className="px-4 py-3 font-semibold">Login name</th>
-                  <th className="px-4 py-3 font-semibold">Type</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Last signed in</th>
+                  <th className="hidden px-4 py-3 font-semibold sm:table-cell">Type</th>
+                  <th className="hidden px-4 py-3 font-semibold sm:table-cell">Status</th>
+                  <th className="hidden px-4 py-3 font-semibold md:table-cell">Last signed in</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
                 {list.data.map((u) => (
                   <tr key={u.user_id} className="border-b border-line/70 last:border-0">
-                    <td className="px-4 py-3 font-semibold text-ink">{u.shop || "—"}</td>
-                    <td className="px-4 py-3 text-ink">{u.login}</td>
-                    <td className="px-4 py-3">{u.type === "manager" ? <Pill tone="signal">Manager</Pill> : <Pill tone="plain">Cashier</Pill>}</td>
-                    <td className="px-4 py-3">{u.active ? <Pill tone="ok">On</Pill> : <Pill tone="plain">Off</Pill>}</td>
-                    <td className="px-4 py-3 text-mist">{u.last_sign_in ? `${longDate(u.last_sign_in)}, ${timeOf(u.last_sign_in)}` : "Never"}</td>
+                    <td className="hidden px-4 py-3 font-semibold text-ink sm:table-cell">{u.shop || "—"}</td>
+                    <td className="px-4 py-3 text-ink">
+                      {u.login}
+                      <span className="block text-xs text-mist sm:hidden">{u.shop}</span>
+                      <span className="mt-1 flex gap-1 sm:hidden">
+                        {u.type === "manager" ? <Pill tone="signal">Manager</Pill> : <Pill tone="plain">Cashier</Pill>}
+                        {u.active ? <Pill tone="ok">On</Pill> : <Pill tone="plain">Off</Pill>}
+                      </span>
+                    </td>
+                    <td className="hidden px-4 py-3 sm:table-cell">{u.type === "manager" ? <Pill tone="signal">Manager</Pill> : <Pill tone="plain">Cashier</Pill>}</td>
+                    <td className="hidden px-4 py-3 sm:table-cell">{u.active ? <Pill tone="ok">On</Pill> : <Pill tone="plain">Off</Pill>}</td>
+                    <td className="hidden px-4 py-3 text-mist md:table-cell">{u.last_sign_in ? `${longDate(u.last_sign_in)}, ${timeOf(u.last_sign_in)}` : "Never"}</td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                      <div className="flex flex-col items-end gap-1.5 sm:inline-flex sm:flex-row sm:flex-wrap sm:justify-end">
                         <button onClick={() => changeType(u)} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">{u.type === "manager" ? "Make cashier" : "Make manager"}</button>
                         <button onClick={() => { setShow(false); setForm({ user: u, password: "" }); }} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">Change password</button>
                         <button onClick={() => toggle(u)} className={`press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-paper ${u.active ? "text-danger" : "text-ok"}`}>{u.active ? "Switch off" : "Switch on"}</button>
