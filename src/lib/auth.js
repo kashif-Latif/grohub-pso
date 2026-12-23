@@ -14,34 +14,36 @@ function authErrorMessage(error) {
 }
 
 /**
- * Shop sign-in: a cashier signs in and must have access to the chosen shop.
- * Super admins may open any shop. An account with no shop links yet is let in,
- * so tills can be used while shop access is being set up in Karkhana.
+ * A shop signs in with its shop name (e.g. "fashion collection") and password.
+ * The name is turned into the login's internal address; a full email also works.
  */
-export async function signInToShop({ email, password, shopId }) {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
-    password,
-  });
-  if (error) return { ok: false, message: authErrorMessage(error) };
+export function shopLoginEmail(name) {
+  const s = String(name || "").trim().toLowerCase();
+  if (s.includes("@")) return s;
+  return `${s.replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "")}@shops.grohub.local`;
+}
 
+/**
+ * Shop sign-in: name + password. The login is tied to its own shop in the
+ * database (pos_user_shops); it opens straight into that shop and can't see
+ * any other. Returns the shop to open.
+ */
+export async function signInToShop({ login, password }) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: shopLoginEmail(login), password });
+  if (error) {
+    const m = authErrorMessage(error);
+    return { ok: false, message: m.startsWith("Email or password") ? "Shop name or password is wrong. Check both and try again." : m };
+  }
   const profile = await fetchProfile(data.user.id);
-  if (profile?.isSuperAdmin) return { ok: true };
-
-  const { data: links, error: linkError } = await supabase
+  const { data: links } = await supabase
     .from("pos_user_shops")
     .select("branch_id")
     .eq("user_id", data.user.id)
     .eq("active", true);
-
-  if (!linkError && links && links.length > 0) {
-    const allowed = links.some((l) => String(l.branch_id) === String(shopId));
-    if (!allowed) {
-      await supabase.auth.signOut();
-      return { ok: false, message: "This account is not set up for the shop you chose. Pick your own shop, or ask Head Office." };
-    }
-  }
-  return { ok: true };
+  if (links?.length) return { ok: true, shopId: links[0].branch_id };
+  if (profile?.isSuperAdmin) return { ok: true, shopId: null };
+  await supabase.auth.signOut();
+  return { ok: false, message: "This login is not linked to a shop yet. Ask Head Office." };
 }
 
 /**
@@ -66,4 +68,6 @@ export async function signInAsAdmin({ email, password }) {
 
 export async function signOut() {
   await supabase?.auth.signOut();
+  // The next person on this till must not see the last login's shop list.
+  try { localStorage.removeItem("grohub-pos-shops"); localStorage.removeItem("grohub-pos-shop"); } catch { /* private mode */ }
 }

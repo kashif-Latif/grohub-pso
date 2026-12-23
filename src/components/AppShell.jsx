@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NAV_GROUPS } from "../config/nav";
 import { signOut } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
 import { fetchProfile } from "../lib/profile";
@@ -26,6 +27,8 @@ function useOnline() {
   }, []);
   return online;
 }
+
+const ADMIN_PATHS = new Set(NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.admin).map((i) => i.to));
 
 /** Layout + data context for every signed-in screen. Loads the profile and the
  *  shops this login may use, then renders the menu, bar and the active page. */
@@ -110,6 +113,8 @@ export default function AppShell({ session }) {
   if (shops === null || (shops.length > 0 && !shop)) return <Splash label="Opening your till" />;
 
   const ctx = { session, profile, isAdmin, shop, shops, setShop, canSwitch, reloadShops: load };
+  // A shop login can't open Head Office screens, even by typing the address.
+  if (!isAdmin && ADMIN_PATHS.has(location.pathname.replace(/\/$/, ""))) return <Navigate to="/till" replace />;
 
   return (
     <AppContext.Provider value={ctx}>

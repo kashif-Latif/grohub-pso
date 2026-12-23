@@ -64,7 +64,8 @@ export default function Stock() {
         all.push(...r.rows);
         if (all.length >= r.total || !r.rows.length) break;
       }
-      const meta = { title: `Stock — ${shop.name}`, subtitle: `${all.length} articles · ${today()}${q ? ` · search "${q}"` : ""}`, columns: COLS, rows: all, file: `Stock ${shop.name} ${today()}` };
+      const columns = isAdmin ? COLS : COLS.filter((c) => c.k !== "cost");
+      const meta = { title: `Stock — ${shop.name}`, subtitle: `${all.length} articles · ${today()}${q ? ` · search "${q}"` : ""}`, columns, rows: all, file: `Stock ${shop.name} ${today()}` };
       await (kind === "pdf" ? exportPdf(meta) : exportXlsx(meta));
     } catch (e) {
       toast({ type: "error", text: e.message });

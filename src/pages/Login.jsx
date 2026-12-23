@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import BrandPanel from "../components/BrandPanel";
-import ShopSelect from "../components/ShopSelect";
 import { isConfigured } from "../lib/supabase";
 import { signInToShop, signInAsAdmin } from "../lib/auth";
-import { lastShop, rememberShop } from "../lib/session";
+import { rememberShop } from "../lib/session";
 
 const MODES = [
   { key: "shop", label: "Shop sign-in" },
@@ -14,7 +13,6 @@ const MODES = [
 export default function Login() {
   const navigate = useNavigate();
   const [mode, setMode] = useState("shop");
-  const [shopId, setShopId] = useState(() => lastShop()?.id?.toString() ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -31,18 +29,17 @@ export default function Login() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
-    if (!isAdmin && !shopId) return setError("Choose your shop first.");
-    if (!email.trim()) return setError("Enter your email.");
+    if (!email.trim()) return setError(isAdmin ? "Enter your email." : "Enter the shop name.");
     if (!password) return setError("Enter your password.");
 
     setBusy(true);
     const result = isAdmin
       ? await signInAsAdmin({ email, password })
-      : await signInToShop({ email, password, shopId });
+      : await signInToShop({ login: email, password });
     setBusy(false);
 
     if (!result.ok) return setError(result.message);
-    if (!isAdmin) rememberShop(shopId);
+    if (!isAdmin && result.shopId) rememberShop(result.shopId);
     navigate("/till", { replace: true });
   }
 
@@ -56,7 +53,7 @@ export default function Login() {
             {isAdmin ? "Admin sign-in" : "Sign in to your shop"}
           </h2>
           <p className="rise mt-1.5 text-base text-mist" style={{ "--i": 3 }}>
-            {isAdmin ? "Admin access — email and password only." : "Use the email and password Head Office gave you."}
+            {isAdmin ? "Admin access — email and password only." : "Enter your shop name and password from Head Office."}
           </p>
 
           <div
@@ -89,25 +86,17 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="rise mt-6 space-y-4" style={{ "--i": 5 }} noValidate>
-            {!isAdmin && (
-              <div>
-                <label htmlFor="shop" className="label">
-                  Shop
-                </label>
-                <ShopSelect value={shopId} onChange={setShopId} disabled={busy} />
-              </div>
-            )}
-
             <div>
               <label htmlFor="email" className="label">
-                Email
+                {isAdmin ? "Email" : "Shop name"}
               </label>
               <input
                 id="email"
-                type="email"
-                inputMode="email"
+                type={isAdmin ? "email" : "text"}
+                inputMode={isAdmin ? "email" : "text"}
                 autoComplete="username"
-                placeholder="name@grohubsolutions.com"
+                autoCapitalize="none"
+                placeholder={isAdmin ? "name@grohubsolutions.com" : "e.g. fashion collection"}
                 className="field"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
