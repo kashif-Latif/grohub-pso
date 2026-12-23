@@ -60,6 +60,13 @@ export default function Sale() {
   const clientId = useRef(null); // kept until the bill is saved, so pressing again can never save it twice
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
+  const [custObj, setCustObj] = useState(null); // a picked credit account
+  const [custHits, setCustHits] = useState([]);
+  const [refundCredit, setRefundCredit] = useState(true);
+  // Salesperson: remembered per shop on this till, list kept for offline use.
+  const spKey = `pos.sp.${shop.branch_id}`;
+  const [people, setPeople] = useState(() => { try { return JSON.parse(localStorage.getItem(spKey) || "[]"); } catch { return []; } });
+  const [spId, setSpId] = useState(() => { try { return localStorage.getItem(`${spKey}.sel`) || ""; } catch { return ""; } });
   const [discount, setDiscount] = useState("");
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState("cash");
@@ -80,6 +87,40 @@ export default function Sale() {
   const [gridPrice, setGridPrice] = useState("");
 
   useEffect(() => { resetCart(); }, [shop.branch_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let live = true;
+    try { setPeople(JSON.parse(localStorage.getItem(spKey) || "[]")); setSpId(localStorage.getItem(`${spKey}.sel`) || ""); } catch { /* storage off */ }
+    pos.salespeople(shop.branch_id).then((list) => {
+      if (!live) return;
+      const l = list || [];
+      setPeople(l);
+      try { localStorage.setItem(spKey, JSON.stringify(l)); } catch { /* storage off */ }
+      setSpId((cur) => (cur && !l.some((x) => String(x.id) === String(cur)) ? "" : cur));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [spKey, shop.branch_id]);
+  function chooseSp(v) {
+    setSpId(v);
+    try { localStorage.setItem(`${spKey}.sel`, v); } catch { /* storage off */ }
+  }
+
+  // Customer search while typing (online only); a pick links the bill to that account.
+  useEffect(() => {
+    const t = customer.trim();
+    if (custObj || t.length < 2 || !navigator.onLine) return setCustHits([]);
+    let live = true;
+    const h = setTimeout(() => {
+      pos.customers(shop.branch_id, t, 6).then((r) => live && setCustHits(r || [])).catch(() => live && setCustHits([]));
+    }, 300);
+    return () => { live = false; clearTimeout(h); };
+  }, [customer, custObj, shop.branch_id]);
+  function pickCustomer(c) {
+    setCustObj(c);
+    setCustomer(c.name);
+    setPhone(c.phone || "");
+    setCustHits([]);
+  }
 
   // Whenever a dialog closes, the cursor goes back to the scan box so the next scan is never lost.
   useEffect(() => {
@@ -119,6 +160,9 @@ export default function Sale() {
     return () => { live = false; clearTimeout(t); };
   }, [refInvoice, hasReturn, shop.branch_id]);
   const original = found && typeof found === "object" ? found : null;
+  // A pure return of a bill that was sold on credit can go back onto that customer's account.
+  const canRefundCredit = hasReturn && !hasSale && !!original?.customer_id && +original.paid_credit > 0;
+  const toAccount = canRefundCredit && refundCredit;
   const onOriginal = (l) => (original?.lines || []).filter((x) => x.product_id === l.id);
 
   function amountOf(l) {
@@ -204,7 +248,9 @@ export default function Sale() {
       if (!returnReason.trim()) return fail("Choose the reason for the return");
     }
     if (disc + itemOff > 0 && !reason.trim()) return fail("Write the reason for the discount");
-    if (total > 0 && method === "credit" && !customer.trim()) return fail("Credit needs the customer name");
+    const credit = total > 0 && (method === "credit" || (method === "split" && num(split.credit) > 0));
+    if (credit && !customer.trim()) return fail("Credit needs the customer — pick one or type the name and phone");
+    if (credit && !custObj && !phone.trim()) return fail("New credit customer: enter the phone number too");
 
     let pay = {};
     if (total > 0) pay = method === "split" ? { cash: num(split.cash), card: num(split.card), jazzcash: num(split.jazzcash), credit: num(split.credit) } : { [method]: total };
@@ -217,6 +263,9 @@ export default function Sale() {
       discount_reason: reason.trim() || undefined,
       customer_name: customer.trim() || undefined,
       customer_phone: phone.trim() || undefined,
+      customer_id: custObj?.id || undefined,
+      salesperson_id: spId ? Number(spId) : undefined,
+      ...(toAccount && { refund_credit: true }),
       client_id: clientId.current,
       cash_received: method === "cash" && received ? num(received) : undefined,
       pay,
@@ -254,6 +303,9 @@ export default function Sale() {
     setReason("");
     setCustomer("");
     setPhone("");
+    setCustObj(null);
+    setCustHits([]);
+    setRefundCredit(true);
     setReceived("");
     setSplit({ cash: "", card: "", jazzcash: "", credit: "" });
     setRefInvoice("");
@@ -336,7 +388,7 @@ export default function Sale() {
               onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} />
             <div className="p-4 pt-3 [@media(max-height:760px)]:lg:pb-3 [@media(max-height:760px)]:lg:pt-1.5">
               <button onClick={submit} disabled={busy || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
-                {busy ? "Saving…" : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
+                {busy ? "Saving…" : total < 0 && toAccount ? `Refund ${rs(-total)} to account` : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
               </button>
             </div>
           </Card>
@@ -370,9 +422,42 @@ export default function Sale() {
           </Card>
         )}
         <Card className="space-y-3">
-            <div>
+            {people.length > 0 && (
+              <div>
+                <label className="label" htmlFor="sp">Salesperson</label>
+                <select id="sp" className="field" value={spId} onChange={(e) => { chooseSp(e.target.value); focusScan(); }}>
+                  <option value="">— Not selected —</option>
+                  {people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="relative">
               <label className="label">Customer</label>
-              <input className="field" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Optional" />
+              <div className="flex gap-2">
+                <input className="field" value={customer} placeholder={method === "credit" ? "Name or phone (required for credit)" : "Optional — name or phone"}
+                  onChange={(e) => { setCustomer(e.target.value); if (custObj) { setCustObj(null); setPhone(""); } }} />
+                {(custObj || customer) && (
+                  <button type="button" onClick={() => { setCustomer(""); setCustObj(null); setPhone(""); focusScan(); }} className="btn-quiet focus-ring px-3" aria-label="Clear customer"><Icon name="trash" className="h-4 w-4" /></button>
+                )}
+              </div>
+              {custHits.length > 0 && (
+                <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-control border border-line bg-white shadow-card">
+                  {custHits.map((c) => (
+                    <li key={c.id}>
+                      <button type="button" onClick={() => pickCustomer(c)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-paper">
+                        <span className="min-w-0"><span className="block truncate font-semibold text-ink">{c.name}</span><span className="text-xs text-mist">{c.phone || "no phone"}</span></span>
+                        <span className={`shrink-0 text-sm font-bold tnum ${num(c.balance) > 0 ? "text-danger" : "text-mist"}`}>{rs(c.balance)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {custObj ? (
+                <p className="mt-1 text-sm text-mist">Account balance <b className={`tnum ${num(custObj.balance) > 0 ? "text-danger" : "text-ink"}`}>{rs(custObj.balance)}</b>
+                  {custObj.credit_limit ? ` · limit ${rs(custObj.credit_limit)}` : ""}{custObj.phone ? ` · ${custObj.phone}` : ""}</p>
+              ) : customer.trim() && (method === "credit" || method === "split") ? (
+                <input className="field mt-2" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone — a new credit account is opened" />
+              ) : null}
             </div>
             {disc + itemOff > 0 && (
               <div>
@@ -387,7 +472,15 @@ export default function Sale() {
             )}
 
             {total < 0 ? (
-              <p className="text-base font-semibold text-ink">Give {rs(-total)} cash back to the customer.</p>
+              <div className="space-y-2">
+                {canRefundCredit && (
+                  <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <input type="checkbox" className="h-5 w-5" checked={refundCredit} onChange={(e) => setRefundCredit(e.target.checked)} />
+                    This bill was on credit — take the refund off {original.customer_name || "the customer"}'s account
+                  </label>
+                )}
+                <p className="text-base font-semibold text-ink">{toAccount ? `${rs(-total)} comes off the account (any part above the credit still owed on that bill is cash).` : `Give ${rs(-total)} cash back to the customer.`}</p>
+              </div>
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">

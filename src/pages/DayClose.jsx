@@ -73,6 +73,10 @@ export default function DayClose() {
               <Stat label="Card / Jazz" value={rs(num(v.card_sales) + num(v.jazz_sales))} tone="plain" icon="tag" />
               <Stat label="Cash refunds" value={rs(v.cash_refunds)} tone="plain" icon="return" />
               <Stat label="Expenses" value={rs(v.expenses)} tone="plain" icon="percent" />
+              {num(v.customer_receipts) + num(v.customer_receipts_other) > 0 && (
+                <Stat label="Udhaar received" value={rs(num(v.customer_receipts) + num(v.customer_receipts_other))} sub={`Cash ${rs(v.customer_receipts)}`} tone="plain" icon="user" />
+              )}
+              {num(v.supplier_payments) > 0 && <Stat label="Paid to suppliers (cash)" value={rs(v.supplier_payments)} tone="plain" icon="truck" />}
             </div>
             <Card className="mt-3 flex items-center justify-between">
               <span className="text-md font-bold text-ink">Cash that should be in the drawer</span>

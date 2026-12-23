@@ -22,6 +22,17 @@ export const NAV_GROUPS = [
       { key: "transfers", label: "Transfers", icon: "truck", to: "/till/transfers", admin: true },
       { key: "products", label: "Products", icon: "tag", to: "/till/products", admin: true },
       { key: "ledger", label: "Stock ledger", icon: "grid", to: "/till/ledger", admin: true },
+      { key: "count", label: "Stock count", icon: "check", to: "/till/count" },
+      { key: "po", label: "Purchase orders", icon: "receive", to: "/till/purchase-orders", admin: true },
+      { key: "rtv", label: "Return to supplier", icon: "return", to: "/till/supplier-returns", admin: true },
+    ],
+  },
+  {
+    label: "Parties",
+    items: [
+      { key: "customers", label: "Customers", icon: "user", to: "/till/customers" },
+      { key: "suppliers", label: "Suppliers", icon: "truck", to: "/till/suppliers", admin: true },
+      { key: "salespeople", label: "Salespeople", icon: "store", to: "/till/salespeople", admin: true },
     ],
   },
   {

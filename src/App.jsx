@@ -17,6 +17,12 @@ import Expenses from "./pages/Expenses";
 import DayClose from "./pages/DayClose";
 import Reports from "./pages/Reports";
 import Fbr from "./pages/Fbr";
+import StockCount from "./pages/StockCount";
+import Customers from "./pages/Customers";
+import Suppliers from "./pages/Suppliers";
+import Salespeople from "./pages/Salespeople";
+import PurchaseOrders from "./pages/PurchaseOrders";
+import SupplierReturns from "./pages/SupplierReturns";
 
 export default function App() {
   const [session, setSession] = useState(undefined);
@@ -46,6 +52,12 @@ export default function App() {
         <Route path="transfers" element={<Transfers />} />
         <Route path="products" element={<Products />} />
         <Route path="ledger" element={<Ledger />} />
+        <Route path="count" element={<StockCount />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="suppliers" element={<Suppliers />} />
+        <Route path="salespeople" element={<Salespeople />} />
+        <Route path="purchase-orders" element={<PurchaseOrders />} />
+        <Route path="supplier-returns" element={<SupplierReturns />} />
         <Route path="expenses" element={<Expenses />} />
         <Route path="closing" element={<DayClose />} />
         <Route path="reports" element={<Reports />} />

@@ -114,6 +114,7 @@ export async function receiptHtml(r) {
     <span>Invoice <b>${esc(r.invoice_no)}</b></span>
     <span>${esc(dateTime(r.sold_at))}</span>
     ${r.cashier_name ? `<span>Cashier: ${esc(r.cashier_name)}</span>` : ""}
+    ${r.salesperson_name ? `<span>Salesperson: ${esc(r.salesperson_name)}</span>` : ""}
     ${r.customer_name ? `<span>Customer: ${esc(r.customer_name)}</span>` : ""}
   </div>
   <table>
@@ -135,6 +136,7 @@ export async function receiptHtml(r) {
     ${paid("paid_card") ? `<div class="row"><span>Card</span><span>${rs(paid("paid_card"))}</span></div>` : ""}
     ${paid("paid_jazzcash") ? `<div class="row"><span>JazzCash</span><span>${rs(paid("paid_jazzcash"))}</span></div>` : ""}
     ${paid("paid_credit") ? `<div class="row"><span>Credit</span><span>${rs(paid("paid_credit"))}</span></div>` : ""}
+    ${(paid("paid_credit") || r.kind === "return") && r.customer_id && r.customer_balance != null ? `<div class="row"><span>Account balance now</span><span>${rs(r.customer_balance)}</span></div>` : ""}
     ${+r.cash_received ? `<div class="row"><span>Received</span><span>${rs(r.cash_received)}</span></div><div class="row"><span>Change</span><span>${rs(r.cash_received - r.net)}</span></div>` : ""}
   </div>
   ${fbr}

@@ -226,3 +226,43 @@ export async function productsOf(catalog) {
   }
   return all;
 }
+
+/* ---- stock count (physical audit) ---- */
+export const countCurrent = (branch) => rpc("pos_count_current", { p_branch: branch });
+export const countOpen = (branch, note = null) => rpc("pos_count_open", { p_branch: branch, p_note: note });
+export const countScan = (count, product, qty = 1, set = false) =>
+  rpc("pos_count_scan", { p_count: count, p_product: product, p_qty: qty, p_set: set });
+export const countSubmit = (count) => rpc("pos_count_submit", { p_count: count });
+export const countReview = (count) => rpc("pos_count_review", { p_count: count });
+export const countApprove = (count) => rpc("pos_count_approve", { p_count: count });
+export const countCancel = (count) => rpc("pos_count_cancel", { p_count: count });
+export const countHistory = (branch) => rpc("pos_count_history", { p_branch: branch });
+
+/* ---- salespeople ---- */
+export const salespeople = (branch, all = false) => rpc("pos_salespeople_list", { p_branch: branch, p_all: all });
+export const saveSalesperson = (p) => rpc("pos_salesperson_save", { p });
+export const salespersonReport = (branch, from, to) => rpc("pos_salesperson_report", { p_branch: branch, p_from: from, p_to: to });
+
+/* ---- customers (udhaar accounts) ---- */
+export const customers = (branch, q = null, limit = 200) => rpc("pos_customers_list", { p_branch: branch, p_q: q, p_limit: limit });
+export const saveCustomer = (p) => rpc("pos_customer_save", { p });
+export const customerStatement = (id, branch) => rpc("pos_customer_statement", { p_customer: id, p_branch: branch });
+export const customerPayment = (p) => rpc("pos_customer_payment", { p });
+export const customerAdjust = (id, branch, amount, note) =>
+  rpc("pos_customer_adjust", { p_customer: id, p_branch: branch, p_amount: amount, p_note: note });
+
+/* ---- suppliers ---- */
+export const suppliers = (branch, q = null) => rpc("pos_suppliers_list", { p_branch: branch, p_q: q });
+export const saveSupplier = (p) => rpc("pos_supplier_save", { p });
+export const supplierStatement = (id, branch) => rpc("pos_supplier_statement", { p_supplier: id, p_branch: branch });
+export const supplierPayment = (p) => rpc("pos_supplier_payment", { p });
+export const supplierAdjust = (id, branch, amount, note) =>
+  rpc("pos_supplier_adjust", { p_supplier: id, p_branch: branch, p_amount: amount, p_note: note });
+
+/* ---- purchase orders + returns to supplier ---- */
+export const createPo = (p) => rpc("pos_po_create", { p });
+export const poList = (branch, status = null) => rpc("pos_po_list", { p_branch: branch, p_status: status });
+export const poGet = (id) => rpc("pos_po_get", { p_po: id });
+export const poClose = (id) => rpc("pos_po_cancel", { p_po: id });
+export const supplierReturn = (p) => rpc("pos_supplier_return", { p });
+export const supplierReturns = (branch) => rpc("pos_supplier_returns_list", { p_branch: branch });
