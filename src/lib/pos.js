@@ -293,3 +293,8 @@ export const saleEdits = (id) => rpc("pos_sale_edits_of", { p_sale: id });
 /* ---- reports ---- */
 export const reportData = (branch, code, from, to, opts = {}) =>
   rpc("pos_report_data", { p_branch: branch, p_code: code, p_from: from, p_to: to, p_opts: opts });
+/* ---- shop logins (Head Office) ---- */
+export const shopLogins = () => rpc("pos_shop_logins");
+export const shopLoginCreate = (branch, name, password) => rpc("pos_shop_login_create", { p_branch: branch, p_name: name, p_password: password });
+export const shopLoginPassword = (user, password) => rpc("pos_shop_login_password", { p_user: user, p_password: password });
+export const shopLoginActive = (user, active) => rpc("pos_shop_login_active", { p_user: user, p_active: active });

@@ -42,6 +42,7 @@ export const NAV_GROUPS = [
       { key: "closing", label: "Day closing", icon: "lock", to: "/till/closing" },
       { key: "reports", label: "Reports", icon: "chart", to: "/till/reports", admin: true },
       { key: "fbr", label: "FBR", icon: "percent", to: "/till/fbr", admin: true },
+      { key: "logins", label: "Shop logins", icon: "lock", to: "/till/logins", admin: true },
     ],
   },
 ];

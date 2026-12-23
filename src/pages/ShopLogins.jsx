@@ -1,0 +1,137 @@
+import { useState } from "react";
+import { useApp } from "../lib/appContext";
+import { useAsync } from "../lib/useAsync";
+import { useToast } from "../components/Toast";
+import * as pos from "../lib/pos";
+import Icon from "../components/Icon";
+import Modal from "../components/Modal";
+import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
+import { Skeleton } from "../components/Loader";
+import { longDate, timeOf } from "../lib/format";
+
+/**
+ * Head Office: one login per shop. The shop signs in with its login name and
+ * password only, opens straight into its own shop, and gets the till screens
+ * (sale, shop sales, stock, stock count, customers, expenses, day closing).
+ */
+export default function ShopLogins() {
+  const { shops } = useApp();
+  const toast = useToast();
+  const list = useAsync(() => pos.shopLogins(), []);
+  const [form, setForm] = useState(null); // {branch_id, name, password} or {user, password} for reset
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const tillShops = (shops || []).filter((s) => s.kind !== "ho");
+
+  async function save() {
+    setBusy(true);
+    try {
+      if (form.user) {
+        await pos.shopLoginPassword(form.user.user_id, form.password);
+        toast({ type: "ok", text: `Password changed for "${form.user.login}"` });
+      } else {
+        if (!form.branch_id) throw new Error("Choose the shop");
+        const r = await pos.shopLoginCreate(Number(form.branch_id), form.name, form.password);
+        toast({ type: "ok", text: `Login "${r.login}" made for ${r.shop}` });
+      }
+      setForm(null);
+      list.reload();
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function toggle(u) {
+    if (u.active && !window.confirm(`Switch off "${u.login}"? The shop is signed out and can't sign in until you switch it back on.`)) return;
+    try {
+      await pos.shopLoginActive(u.user_id, !u.active);
+      toast({ type: "ok", text: `"${u.login}" ${u.active ? "switched off" : "switched on"}` });
+      list.reload();
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    }
+  }
+
+  return (
+    <>
+      <PageHead title="Shop logins" subtitle="Each shop signs in with its own name and password, and sees only its own shop">
+        <button onClick={() => { setShow(false); setForm({ branch_id: "", name: "", password: "" }); }} className="btn-primary focus-ring h-10 px-4">
+          <Icon name="plus" className="h-4 w-4" /> New shop login
+        </button>
+      </PageHead>
+
+      {list.error ? (
+        <ErrorNote error={list.error} onRetry={list.reload} />
+      ) : list.loading && !list.data ? (
+        <Skeleton className="h-40" />
+      ) : !(list.data || []).length ? (
+        <Card><Empty icon="lock" title="No shop logins yet" hint="Make one for each shop." /></Card>
+      ) : (
+        <Card className="!p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
+                  <th className="px-4 py-3 font-semibold">Shop</th>
+                  <th className="px-4 py-3 font-semibold">Login name</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Last signed in</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {list.data.map((u) => (
+                  <tr key={u.user_id} className="border-b border-line/70 last:border-0">
+                    <td className="px-4 py-3 font-semibold text-ink">{u.shop || "—"}</td>
+                    <td className="px-4 py-3 text-ink">{u.login}</td>
+                    <td className="px-4 py-3">{u.active ? <Pill tone="ok">On</Pill> : <Pill tone="plain">Off</Pill>}</td>
+                    <td className="px-4 py-3 text-mist">{u.last_sign_in ? `${longDate(u.last_sign_in)}, ${timeOf(u.last_sign_in)}` : "Never"}</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex gap-1.5">
+                        <button onClick={() => { setShow(false); setForm({ user: u, password: "" }); }} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">Change password</button>
+                        <button onClick={() => toggle(u)} className={`press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-paper ${u.active ? "text-danger" : "text-ok"}`}>{u.active ? "Switch off" : "Switch on"}</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <Modal open={!!form} onClose={() => setForm(null)} title={form?.user ? `Change password — ${form.user.login}` : "New shop login"}
+        footer={<button onClick={save} disabled={busy} className="btn-primary focus-ring w-full">{busy ? "Saving…" : form?.user ? "Save new password" : "Make login"}</button>}>
+        {form && (
+          <div className="space-y-3">
+            {!form.user && (
+              <>
+                <div>
+                  <label className="label">Shop</label>
+                  <select className="field" value={form.branch_id} onChange={(e) => setForm((f) => ({ ...f, branch_id: e.target.value }))}>
+                    <option value="">Choose the shop</option>
+                    {tillShops.map((s) => <option key={s.branch_id} value={s.branch_id}>{s.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Login name</label>
+                  <input className="field" autoCapitalize="none" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. fashion paragon" />
+                  <p className="mt-1 text-xs text-mist">The shop types this on the Shop sign-in screen. Capital letters don't matter.</p>
+                </div>
+              </>
+            )}
+            <div>
+              <label className="label">{form.user ? "New password" : "Password"}</label>
+              <div className="relative">
+                <input className="field pr-16" type={show ? "text" : "password"} autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
+                <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-lg px-2.5 text-sm font-semibold text-signal hover:bg-signal-soft">{show ? "Hide" : "Show"}</button>
+              </div>
+              <p className="mt-1 text-xs text-mist">At least 6 characters. Mix letters and numbers so it can't be guessed.</p>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

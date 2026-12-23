@@ -25,6 +25,7 @@ const Suppliers = lazy(() => import("./pages/Suppliers"));
 const Salespeople = lazy(() => import("./pages/Salespeople"));
 const PurchaseOrders = lazy(() => import("./pages/PurchaseOrders"));
 const SupplierReturns = lazy(() => import("./pages/SupplierReturns"));
+const ShopLogins = lazy(() => import("./pages/ShopLogins"));
 
 export default function App() {
   const [session, setSession] = useState(undefined);
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="salespeople" element={<Salespeople />} />
         <Route path="purchase-orders" element={<PurchaseOrders />} />
         <Route path="supplier-returns" element={<SupplierReturns />} />
+        <Route path="logins" element={<ShopLogins />} />
         <Route path="expenses" element={<Expenses />} />
         <Route path="closing" element={<DayClose />} />
         <Route path="reports" element={<Reports />} />
