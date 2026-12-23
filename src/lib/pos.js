@@ -83,6 +83,8 @@ export const stockEverywhere = (product) => rpc("pos_stock_everywhere", { p_prod
 // prints. syncSales() sends it later; pos_complete_sale is idempotent on
 // client_id, so a held sale is posted exactly once.
 export async function completeSale(payload, offlineReceipt) {
+  // A bill with returned items needs the server to check the old bill, so it is never held offline.
+  if (payload.kind === "exchange") return rpc("pos_exchange", { p: payload });
   if (typeof navigator !== "undefined" && navigator.onLine === false && offlineReceipt) {
     await queueSale(payload, offlineReceipt);
     return offlineReceipt;
@@ -108,6 +110,11 @@ const FBR_REGION = "ap-southeast-1";
  *  Shop sales. The server decides whether a bill may be sent, so calling twice
  *  can't report it twice. */
 export async function sendToFbr(r) {
+  // An exchange is two FBR invoices: the sale and the return.
+  if (r?.exchange) {
+    const { exchange, ...sale } = r;
+    return { ...(await sendToFbr(sale)), exchange: await sendToFbr(exchange) };
+  }
   if (!r?.id || !r.fbr_mode || r.fbr_mode === "off" || r.fbr_invoice_no) return r;
   try {
     const { data, error } = await supabase.functions.invoke("pos-fbr", { body: { sale_id: r.id }, region: FBR_REGION });

@@ -10,6 +10,29 @@ const dateTime = (ts) => {
 const money2 = (v) => "Rs " + (Math.round(v * 100) / 100).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
+/** Every line of a bill; for an exchange, the items sold and then the items returned. */
+export const billLines = (r) => [...(r.lines || []), ...(r.exchange?.lines || [])];
+/** What the customer paid (below zero: got back), counting both halves of an exchange. */
+export const billNet = (r) => +r.net + +(r.exchange?.net || 0);
+
+/** The FBR number and scannable QR of one reported invoice, or nothing. */
+async function fbrBlock(r, label = "") {
+  if (!r?.fbr_invoice_no) return "";
+  let img = "";
+  try {
+    const data = r.fbr_qr || "https://e.fbr.gov.pk/#/Verification?invoice=" + encodeURIComponent(r.fbr_invoice_no);
+    img = `<img src="${await QRCode.toDataURL(data, { margin: 0, width: 180, errorCorrectionLevel: "M" })}" alt="FBR QR" />`;
+  } catch { /* the number is still printed */ }
+  return `<div class="fbr">
+    <div class="top">
+      <div class="badge"><div class="f">FBR</div><div class="d">POS Invoicing</div></div>
+      <div class="info"><div>FBR Invoice No.${label}</div><div class="no">${esc(r.fbr_invoice_no)}</div>${r.fbr_pos_id ? `<div>FBR POS ID: ${esc(r.fbr_pos_id)}</div>` : ""}</div>
+    </div>
+    <div class="qr">${img}</div>
+    <div class="ver">Verify on the FBR Tax Asaan app, or SMS<br><b>INV &lt;your CNIC&gt; ${esc(r.fbr_invoice_no)}</b> to <b>9966</b></div>
+  </div>`;
+}
+
 /**
  * Build a clean, professional printable receipt as HTML (shown in
  * ReceiptPreview, which prints it). Works on any
@@ -22,24 +45,21 @@ const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<"
 export async function receiptHtml(r) {
   const shop = r.shop || {};
   const isReturn = r.kind === "return";
-  const hasFbr = !!r.fbr_invoice_no;
+  const back = r.exchange; // the returned half of an exchange
   const taxRate = +r.tax_rate || 0; // set only when the shop's FBR switch is Test or Live
-  const net = Math.abs(+r.net || 0);
+  const total = billNet(r);
+  const net = Math.abs(total);
   const exTax = taxRate ? net / (1 + taxRate / 100) : 0;
 
-  let qrImg = "";
-  if (hasFbr) {
-    try {
-      const data = r.fbr_qr || "https://e.fbr.gov.pk/#/Verification?invoice=" + encodeURIComponent(r.fbr_invoice_no);
-      const url = await QRCode.toDataURL(data, { margin: 0, width: 180, errorCorrectionLevel: "M" });
-      qrImg = `<img src="${url}" alt="FBR QR" />`;
-    } catch { /* ignore */ }
-  }
+  const itemOff = back || !isReturn ? Math.round(+r.gross - +(r.discount || 0) - +r.net) : 0;
+  // In an exchange the refund is counted as cash paid towards the new items, so show only the difference.
+  const paid = (k) => +(r[k] || 0) + +(back?.[k] || 0);
+  const fbr = (await fbrBlock(r, back ? " (sale)" : "")) + (back ? await fbrBlock({ ...back, fbr_pos_id: r.fbr_pos_id }, " (return)") : "");
 
-  const rows = (r.lines || [])
+  const rows = billLines(r)
     .map(
       (l) => `<tr>
-      <td class="i">${esc(l.name)}<div class="b">${esc(l.barcode || "")}</div></td>
+      <td class="i">${esc(l.name)}<div class="b">${esc(l.barcode || "")}</div>${+l.discount ? `<div class="b">Discount -${rs(l.discount)}</div>` : ""}</td>
       <td class="n">${qty(l.qty)}</td>
       <td class="n">${rs(l.price)}</td>
       <td class="n">${rs(l.net)}</td>
@@ -89,7 +109,7 @@ export async function receiptHtml(r) {
     ${shop.receipt_phone ? `<div class="sub">${esc(shop.receipt_phone)}</div>` : ""}
     ${shop.ntn || shop.strn ? `<div class="sub">${[shop.ntn ? "NTN " + esc(shop.ntn) : "", shop.strn ? "STRN " + esc(shop.strn) : ""].filter(Boolean).join(" · ")}</div>` : ""}
   </div>
-  <div class="title">${isReturn ? "Return / Refund" : taxRate ? "Sales Tax Invoice" : "Invoice"}</div>
+  <div class="title">${isReturn ? "Return / Refund" : back ? "Exchange Invoice" : taxRate ? "Sales Tax Invoice" : "Invoice"}</div>
   <div class="meta">
     <span>Invoice <b>${esc(r.invoice_no)}</b></span>
     <span>${esc(dateTime(r.sold_at))}</span>
@@ -101,28 +121,23 @@ export async function receiptHtml(r) {
     <tbody>${rows}</tbody>
   </table>
   <div class="tot tnum">
-    <div class="row"><span>Items</span><span>${qty(Math.abs(r.items))}</span></div>
+    <div class="row"><span>Items</span><span>${back ? `${qty(r.items)} sold, ${qty(Math.abs(back.items))} returned` : qty(Math.abs(r.items))}</span></div>
     <div class="row"><span>Sub-total</span><span>${rs(r.gross)}</span></div>
-    ${+r.discount ? `<div class="row"><span>Discount</span><span>- ${rs(r.discount)}</span></div>` : ""}
-    <div class="row grand"><span>${isReturn ? "Refund" : "Total"}</span><span>${rs(r.net)}</span></div>
-    ${taxRate ? `<div class="row"><span>Value excl. sales tax</span><span>${money2(exTax)}</span></div>
+    ${itemOff > 0 ? `<div class="row"><span>Item discount</span><span>- ${rs(itemOff)}</span></div>` : ""}
+    ${+r.discount ? `<div class="row"><span>Bill adjustment</span><span>- ${rs(r.discount)}</span></div>` : ""}
+    ${back ? `<div class="row"><span>Returned (bill ${esc(back.ref_invoice)})</span><span>- ${rs(-back.net)}</span></div>` : ""}
+    <div class="row grand"><span>${isReturn ? "Refund" : total < 0 ? "Given back" : "Total"}</span><span>${rs(isReturn ? r.net : net)}</span></div>
+    ${taxRate && (isReturn || total > 0) ? `<div class="row"><span>Value excl. sales tax</span><span>${money2(exTax)}</span></div>
     <div class="row"><span>Sales tax ${taxRate}% (included)</span><span>${money2(net - exTax)}</span></div>` : ""}
   </div>
   <div class="pay tnum">
-    ${+r.paid_cash ? `<div class="row"><span>Cash</span><span>${rs(r.paid_cash)}</span></div>` : ""}
-    ${+r.paid_card ? `<div class="row"><span>Card</span><span>${rs(r.paid_card)}</span></div>` : ""}
-    ${+r.paid_jazzcash ? `<div class="row"><span>JazzCash</span><span>${rs(r.paid_jazzcash)}</span></div>` : ""}
-    ${+r.paid_credit ? `<div class="row"><span>Credit</span><span>${rs(r.paid_credit)}</span></div>` : ""}
+    ${paid("paid_cash") ? `<div class="row"><span>Cash</span><span>${rs(paid("paid_cash"))}</span></div>` : ""}
+    ${paid("paid_card") ? `<div class="row"><span>Card</span><span>${rs(paid("paid_card"))}</span></div>` : ""}
+    ${paid("paid_jazzcash") ? `<div class="row"><span>JazzCash</span><span>${rs(paid("paid_jazzcash"))}</span></div>` : ""}
+    ${paid("paid_credit") ? `<div class="row"><span>Credit</span><span>${rs(paid("paid_credit"))}</span></div>` : ""}
     ${+r.cash_received ? `<div class="row"><span>Received</span><span>${rs(r.cash_received)}</span></div><div class="row"><span>Change</span><span>${rs(r.cash_received - r.net)}</span></div>` : ""}
   </div>
-  ${hasFbr ? `<div class="fbr">
-    <div class="top">
-      <div class="badge"><div class="f">FBR</div><div class="d">POS Invoicing</div></div>
-      <div class="info"><div>FBR Invoice No.</div><div class="no">${esc(r.fbr_invoice_no)}</div>${r.fbr_pos_id ? `<div>FBR POS ID: ${esc(r.fbr_pos_id)}</div>` : ""}</div>
-    </div>
-    <div class="qr">${qrImg}</div>
-    <div class="ver">Verify on the FBR Tax Asaan app, or SMS<br><b>INV &lt;your CNIC&gt; ${esc(r.fbr_invoice_no)}</b> to <b>9966</b></div>
-  </div>` : ""}
+  ${fbr}
   <div class="foot">${esc(shop.receipt_footer || "Exchange or refund within 7 days with this bill. Thank you!")}</div>
   </body></html>`;
   return html;

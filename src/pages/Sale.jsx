@@ -9,7 +9,8 @@ import LiveBill from "../components/LiveBill";
 import FbrNote from "../components/FbrNote";
 import ReceiptPreview from "../components/ReceiptPreview";
 import { Spinner } from "../components/Loader";
-import { rs, qty, num } from "../lib/format";
+import { rs, qty, num, longDate, lineDiscount } from "../lib/format";
+import { billLines, billNet } from "../lib/receipt";
 import { searchProducts, filterProducts } from "../lib/search";
 import { buildOfflineReceipt } from "../lib/offline";
 
@@ -20,6 +21,9 @@ const PAY_METHODS = [
   { key: "credit", label: "Credit" },
   { key: "split", label: "Split" },
 ];
+
+const DISCOUNT_REASONS = ["Round off", "Regular customer", "Small fault", "Sale offer"];
+const RETURN_REASONS = ["Size change", "Faulty", "Colour change", "Other"];
 
 export default function Sale() {
   const { shop } = useApp();
@@ -47,10 +51,13 @@ export default function Sale() {
     return m;
   }, [products]);
 
-  const [mode, setMode] = useState("sale");
-  const [cart, setCart] = useState([]); // {id,b,n,p,qty}
+  const [cart, setCart] = useState([]); // {id,b,n,p,qty} — qty below zero is a return
   const [term, setTerm] = useState(""); // one bar: scan OR search
   const [refInvoice, setRefInvoice] = useState("");
+  const [oldBill, setOldBill] = useState(false); // the returned item was sold in Nimbus
+  const [returnReason, setReturnReason] = useState("");
+  const [found, setFound] = useState(null); // null | "loading" | "missing" | the original bill
+  const clientId = useRef(null); // kept until the bill is saved, so pressing again can never save it twice
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
   const [discount, setDiscount] = useState("");
@@ -72,7 +79,17 @@ export default function Sale() {
   const [gridBc, setGridBc] = useState("");
   const [gridPrice, setGridPrice] = useState("");
 
-  useEffect(() => { setCart([]); setMode("sale"); }, [shop.branch_id]);
+  useEffect(() => { resetCart(); }, [shop.branch_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Whenever a dialog closes, the cursor goes back to the scan box so the next scan is never lost.
+  useEffect(() => {
+    if (gridOpen || receipt || preview) return;
+    const t = setTimeout(() => scanRef.current?.focus(), 60);
+    return () => clearTimeout(t);
+  }, [gridOpen, receipt, preview]);
+
+  // Every time the product list opens it starts blank.
+  useEffect(() => { if (gridOpen) return; setGridKw(""); setGridBc(""); setGridPrice(""); }, [gridOpen]);
 
   // F1 opens/closes the product grid; Esc closes it.
   useEffect(() => {
@@ -84,9 +101,41 @@ export default function Sale() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const gross = cart.reduce((t, l) => t + l.p * l.qty, 0);
-  const disc = mode === "sale" ? Math.min(num(discount), gross) : 0;
-  const total = gross - disc;
+  const returns = cart.filter((l) => l.qty < 0);
+  const hasReturn = returns.length > 0;
+  const hasSale = cart.some((l) => l.qty > 0);
+
+  // Find the original bill while its number is typed: the refund is what was really paid on it.
+  useEffect(() => {
+    const no = refInvoice.trim();
+    if (!hasReturn || !no) return setFound(null);
+    setFound("loading");
+    let live = true;
+    const t = setTimeout(() => {
+      pos.findBill(shop.branch_id, no)
+        .then((b) => live && setFound(b?.kind === "sale" ? b : "missing"))
+        .catch(() => live && setFound(null));
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [refInvoice, hasReturn, shop.branch_id]);
+  const original = found && typeof found === "object" ? found : null;
+  const onOriginal = (l) => (original?.lines || []).filter((x) => x.product_id === l.id);
+
+  function amountOf(l) {
+    if (l.qty >= 0) return l.p * l.qty - lineDiscount(l);
+    if (!original) return l.p * l.qty;
+    const lines = onOriginal(l);
+    const n = lines.reduce((t, x) => t + +x.qty, 0);
+    if (!n) return l.p * l.qty;
+    const paid = lines.reduce((t, x) => t + +x.net, 0) / n;
+    const before = +original.net + +original.discount;
+    return -Math.round(paid * -l.qty * (before > 0 ? +original.net / before : 1));
+  }
+  const gross = cart.reduce((t, l) => t + (l.qty > 0 ? l.p * l.qty : 0), 0);
+  const refund = -returns.reduce((t, l) => t + amountOf(l), 0);
+  const itemOff = cart.reduce((t, l) => t + lineDiscount(l), 0);
+  const disc = Math.min(Math.max(0, num(discount)), gross - itemOff); // adjustment on the whole bill
+  const total = gross - itemOff - disc - refund; // below zero: money goes back to the customer
 
   function addProduct(p) {
     if (!p) return;
@@ -119,7 +168,14 @@ export default function Sale() {
     setTerm("");
     scanRef.current?.focus();
   }
-  const setLineQty = (id, q) => setCart((c) => c.map((l) => (l.id === id ? { ...l, qty: Math.max(0, q) } : l)).filter((l) => l.qty > 0));
+  const setLineQty = (id, q) => setCart((c) => c.map((l) => (l.id === id ? { ...l, qty: q } : l)));
+  const setLineDiscount = (id, d) => setCart((c) => c.map((l) => (l.id === id ? { ...l, d: num(d.replace(/[%,\s]/g, "")) > 0 ? d : "" } : l)));
+  function round() {
+    const extra = total > 0 ? total % 10 : 0;
+    if (!extra) return;
+    setDiscount(String(disc + extra));
+    if (!reason.trim()) setReason("Round off");
+  }
   const remove = (id) => setCart((c) => c.filter((l) => l.id !== id));
 
   const results = useMemo(() => (term.trim() ? searchProducts(products, term, { limit: 24 }) : []), [term, products]);
@@ -136,37 +192,39 @@ export default function Sale() {
   }
 
   async function submit() {
-    if (cart.length === 0) return toast({ type: "error", text: "Scan at least one item" });
-    if (mode === "return") {
-      if (!refInvoice.trim()) return toast({ type: "error", text: "Enter the original bill number" });
-      if (!reason.trim()) return toast({ type: "error", text: "Write the reason for the return" });
-    } else {
-      if (disc > 0 && !reason.trim()) return toast({ type: "error", text: "Write the reason for the discount" });
-      if (method === "credit" && !customer.trim()) return toast({ type: "error", text: "Credit needs the customer name" });
+    const fail = (text) => toast({ type: "error", text });
+    if (!hasSale && !hasReturn) return fail("Scan at least one item");
+    if (hasReturn) {
+      if (!navigator.onLine) return fail("Returns need internet, because the old bill must be checked");
+      if (!refInvoice.trim()) return fail("Enter the original bill number");
+      if (found === "loading") return fail("Checking the original bill, try again in a second");
+      if (!original && !oldBill) return fail("This bill is not in the POS. If it is an old Nimbus bill, tick the box.");
+      const wrong = original && returns.find((l) => onOriginal(l).length === 0);
+      if (wrong) return fail(`${wrong.n} is not on bill ${original.invoice_no}`);
+      if (!returnReason.trim()) return fail("Choose the reason for the return");
     }
+    if (disc + itemOff > 0 && !reason.trim()) return fail("Write the reason for the discount");
+    if (total > 0 && method === "credit" && !customer.trim()) return fail("Credit needs the customer name");
 
     let pay = {};
-    if (mode === "sale") {
-      if (method === "split") pay = { cash: num(split.cash), card: num(split.card), jazzcash: num(split.jazzcash), credit: num(split.credit) };
-      else pay = { [method]: total };
-      if (method === "credit" && !customer.trim()) return;
-    }
+    if (total > 0) pay = method === "split" ? { cash: num(split.cash), card: num(split.card), jazzcash: num(split.jazzcash), credit: num(split.credit) } : { [method]: total };
 
+    clientId.current ||= (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
     const payload = {
       branch_id: shop.branch_id,
-      kind: mode,
-      ref_invoice: mode === "return" ? refInvoice.trim() : undefined,
-      discount: mode === "sale" ? num(discount) : 0,
+      kind: hasReturn ? "exchange" : "sale",
+      discount: disc,
       discount_reason: reason.trim() || undefined,
       customer_name: customer.trim() || undefined,
       customer_phone: phone.trim() || undefined,
-      client_id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()),
+      client_id: clientId.current,
       cash_received: method === "cash" && received ? num(received) : undefined,
       pay,
-      lines: cart.map((l) => ({ product_id: l.id, qty: l.qty, discount: 0 })),
+      lines: cart.filter((l) => l.qty !== 0).map((l) => ({ product_id: l.id, qty: l.qty, discount: lineDiscount(l) })),
+      ...(hasReturn && { ref_invoice: refInvoice.trim(), old_bill: !original, return_reason: returnReason.trim(), due: total }),
     };
 
-    const offlineReceipt = buildOfflineReceipt({ payload, cart, shop, gross, disc, total });
+    const offlineReceipt = hasReturn ? null : buildOfflineReceipt({ payload, cart: cart.filter((l) => l.qty > 0), shop, gross, disc, total });
 
     setBusy(true);
     try {
@@ -180,7 +238,7 @@ export default function Sale() {
           setFbrBusy(false);
         });
       }
-      toast({ type: "ok", text: `${mode === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
+      toast({ type: "ok", text: `${r.exchange ? "Exchange" : r.kind === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
       resetCart();
       loadCatalog();
     } catch (e) {
@@ -199,35 +257,20 @@ export default function Sale() {
     setReceived("");
     setSplit({ cash: "", card: "", jazzcash: "", credit: "" });
     setRefInvoice("");
+    setOldBill(false);
+    setReturnReason("");
+    clientId.current = null;
     setMethod("cash");
     setTimeout(() => scanRef.current?.focus(), 50);
   }
 
   return (
     <>
-      <PageHead title={mode === "return" ? "Return / refund" : "New sale"} subtitle={`${shop.name} · scan, search, or press F1 for all products`}>
-        <div className="inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
-          {["sale", "return"].map((m) => (
-            <button
-              key={m}
-              onClick={() => { setMode(m); focusScan(); }}
-              className={`focus-ring h-11 rounded-[8px] px-5 text-base font-semibold capitalize transition-colors ${mode === m ? "bg-white text-ink shadow-card" : "text-mist"}`}
-            >
-              {m === "sale" ? "Sale" : "Return"}
-            </button>
-          ))}
-        </div>
-      </PageHead>
+      <PageHead title="New sale" subtitle={`${shop.name} · scan, search, or press F1 for all products. Minus below 0 is a return.`} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:grid-rows-[auto_1fr]">
         {/* Left: one scan+search bar */}
         <div className="space-y-4">
-          {mode === "return" && (
-            <Card>
-              <label className="label">Original bill number</label>
-              <input className="field" placeholder="e.g. 000123" value={refInvoice} onChange={(e) => setRefInvoice(e.target.value)} />
-            </Card>
-          )}
           <Card>
             <form onSubmit={onEnter} className="flex gap-2">
               <div className="relative flex-1">
@@ -288,38 +331,64 @@ export default function Sale() {
         {/* Right: the bill, building up as items are scanned */}
         <div className="lg:sticky lg:top-20 lg:row-span-2 lg:self-start">
           <Card className="flex flex-col overflow-hidden !p-0 lg:h-[calc(100vh-184px)] lg:min-h-[440px]">
-            <LiveBill shop={shop} cart={cart} last={last} isReturn={mode === "return"} gross={gross} disc={disc} total={total}
+            <LiveBill shop={shop} cart={cart} last={last} amountOf={amountOf} gross={gross} disc={disc} refund={refund} total={total}
+              adjust={discount} onAdjust={(v) => setDiscount(num(v) > 0 ? v : "")} onRound={round} onDiscount={setLineDiscount}
               onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} />
-            <div className="p-4 pt-3">
-              <button onClick={submit} disabled={busy || cart.length === 0} className={`focus-ring h-14 w-full text-xl font-extrabold ${mode === "return" ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
-                {busy ? "Saving…" : mode === "return" ? `Refund ${rs(total)}` : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
+            <div className="p-4 pt-3 [@media(max-height:760px)]:lg:pb-3 [@media(max-height:760px)]:lg:pt-1.5">
+              <button onClick={submit} disabled={busy || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
+                {busy ? "Saving…" : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
               </button>
             </div>
           </Card>
         </div>
 
-        {/* Left, below the scan bar: discount and payment */}
-        <Card className="space-y-3 lg:self-start">
-            {mode === "sale" && (
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="label">Discount (Rs)</label>
-                  <input className="field" inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
-                </div>
-                <div>
-                  <label className="label">Customer</label>
-                  <input className="field" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Optional" />
-                </div>
+        {/* Left, below the scan bar: return details, discount and payment */}
+        <div className="space-y-4 lg:self-start">
+        {hasReturn && (
+          <Card className="space-y-3 border-danger/30">
+            <h3 className="text-md font-bold text-danger">Return</h3>
+            <div>
+              <label className="label" htmlFor="ref-bill">Original bill number</label>
+              <input id="ref-bill" className="field" placeholder="As printed, e.g. 000123" value={refInvoice} onChange={(e) => { setRefInvoice(e.target.value); setOldBill(false); }} />
+              {found === "loading" && <p className="mt-1 text-sm text-mist">Finding the bill…</p>}
+              {original && <p className="mt-1 text-sm font-semibold text-ok">Bill found: {longDate(original.sale_date)}, {rs(original.net)}</p>}
+              {found === "missing" && (
+                <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-ink">
+                  <input type="checkbox" className="h-5 w-5" checked={oldBill} onChange={(e) => setOldBill(e.target.checked)} />
+                  Not in the POS. This is an old Nimbus bill.
+                </label>
+              )}
+            </div>
+            <div>
+              <span className="label">Reason</span>
+              <div className="flex flex-wrap gap-2">
+                {RETURN_REASONS.map((t) => (
+                  <button key={t} type="button" aria-pressed={returnReason === t} onClick={() => setReturnReason(t)} className={`h-11 rounded-control px-4 text-base font-semibold focus-ring ${returnReason === t ? "bg-danger text-white" : "border border-line bg-white text-ink hover:bg-paper"}`}>{t}</button>
+                ))}
               </div>
-            )}
-            {(mode === "return" || disc > 0) && (
+            </div>
+          </Card>
+        )}
+        <Card className="space-y-3">
+            <div>
+              <label className="label">Customer</label>
+              <input className="field" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Optional" />
+            </div>
+            {disc + itemOff > 0 && (
               <div>
-                <label className="label">{mode === "return" ? "Reason for return" : "Reason for discount"}</label>
-                <input className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Required" />
+                <label className="label" htmlFor="disc-reason">Reason for discount</label>
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {DISCOUNT_REASONS.map((t) => (
+                    <button key={t} type="button" aria-pressed={reason === t} onClick={() => { setReason(t); focusScan(); }} className={`h-10 rounded-control px-3 text-sm font-semibold focus-ring ${reason === t ? "bg-signal text-white" : "border border-line bg-white text-ink hover:bg-paper"}`}>{t}</button>
+                  ))}
+                </div>
+                <input id="disc-reason" className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Required" />
               </div>
             )}
 
-            {mode === "sale" && (
+            {total < 0 ? (
+              <p className="text-base font-semibold text-ink">Give {rs(-total)} cash back to the customer.</p>
+            ) : (
               <>
                 <div className="flex flex-wrap gap-2">
                   {PAY_METHODS.map((m) => (
@@ -346,6 +415,7 @@ export default function Sale() {
               </>
             )}
         </Card>
+        </div>
       </div>
 
       {/* F1 product grid — barcode · description · price, tap to add */}
@@ -400,6 +470,8 @@ export default function Sale() {
           </div>
           {gridActive && gridRows.length === 0 ? (
             <p className="text-sm text-mist">No item matches these filters.</p>
+          ) : gridActive && gridRows.length === 200 ? (
+            <p className="text-xs text-mist">Showing the first 200 matches. Type more to narrow it down.</p>
           ) : !gridActive && products.length > 200 ? (
             <p className="text-xs text-mist">Showing first 200 — use the filters to find any of {products.length.toLocaleString("en-PK")} products.</p>
           ) : null}
@@ -409,7 +481,7 @@ export default function Sale() {
       <Modal
         open={!!receipt && !preview}
         onClose={() => setReceipt(null)}
-        title={`${receipt?.kind === "return" ? "Return" : "Sale"} ${receipt?.invoice_no || ""}`}
+        title={`${receipt?.exchange ? "Exchange" : receipt?.kind === "return" ? "Return" : "Sale"} ${receipt?.invoice_no || ""}`}
         footer={
           <div className="flex gap-2">
             <button onClick={() => setPreview(receipt)} disabled={fbrBusy} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> {fbrBusy ? "Waiting for FBR…" : "Print preview"}</button>
@@ -420,7 +492,7 @@ export default function Sale() {
         {receipt && (
           <div className="text-base">
             <ul className="divide-y divide-line">
-              {(receipt.lines || []).map((l) => (
+              {billLines(receipt).map((l) => (
                 <li key={l.id} className="flex justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-ink">{l.name}</span>
@@ -431,10 +503,11 @@ export default function Sale() {
               ))}
             </ul>
             <div className="mt-3 flex justify-between border-t border-line pt-3 text-lg font-extrabold text-ink">
-              <span>{receipt.kind === "return" ? "Refund" : "Total"}</span>
-              <span className="tnum">{rs(receipt.net)}</span>
+              <span>{billNet(receipt) < 0 ? "Given back" : "Total"}</span>
+              <span className="tnum">{rs(Math.abs(billNet(receipt)))}</span>
             </div>
             <FbrNote bill={receipt} busy={fbrBusy} />
+            {receipt.exchange && !fbrBusy && <FbrNote bill={receipt.exchange} />}
           </div>
         )}
       </Modal>

@@ -8,6 +8,7 @@ import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
 import ReceiptPreview from "../components/ReceiptPreview";
 import FbrNote, { FbrPill } from "../components/FbrNote";
 import { Spinner, Skeleton } from "../components/Loader";
+import { billLines, billNet } from "../lib/receipt";
 import { rs, qty, timeOf, today } from "../lib/format";
 
 function payLabel(s) {
@@ -119,7 +120,7 @@ export default function Sales() {
               {open.cashier_name} · {timeOf(open.sold_at)} {open.customer_name ? `· ${open.customer_name}` : ""}
             </p>
             <ul className="divide-y divide-line">
-              {(open.lines || []).map((l) => (
+              {billLines(open).map((l) => (
                 <li key={l.id} className="flex justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-ink">{l.name}</span>
@@ -130,9 +131,11 @@ export default function Sales() {
               ))}
             </ul>
             <div className="mt-3 flex justify-between border-t border-line pt-3 text-lg font-extrabold text-ink">
-              <span>{open.kind === "return" ? "Refund" : "Total"}</span>
-              <span className="tnum">{rs(open.net)}</span>
+              <span>{billNet(open) < 0 ? "Given back" : "Total"}</span>
+              <span className="tnum">{rs(Math.abs(billNet(open)))}</span>
             </div>
+            {open.kind === "return" && <p className="mt-1 text-sm text-mist">Return of bill {open.ref_invoice}{open.ref_old ? " (old Nimbus bill)" : ""}{open.exchange_no ? `, exchanged on bill ${open.exchange_no}` : ""}</p>}
+            {open.exchange && <p className="mt-1 text-sm text-mist">Exchange: the returned items are saved as {open.exchange.invoice_no}, from bill {open.exchange.ref_invoice}.</p>}
             <FbrNote
               bill={open}
               busy={fbrBusy}

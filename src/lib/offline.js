@@ -7,6 +7,7 @@
  * which is what makes "store now, send later" safe.
  */
 
+import { lineDiscount } from "./format";
 import { putSale, allSales, patchSale, deleteSale } from "./db";
 
 /* ---- a tiny pub/sub so the top bar can show the pending count live ---- */
@@ -83,7 +84,7 @@ export function buildOfflineReceipt({ payload, cart, shop, gross, disc, total })
     paid_jazzcash: Number(pay.jazzcash || 0),
     paid_credit: Number(pay.credit || 0),
     cash_received: payload.cash_received || 0,
-    lines: cart.map((l) => ({ id: l.id, name: l.n, barcode: l.b, qty: l.qty, price: l.p, net: l.p * l.qty })),
+    lines: cart.map((l) => ({ id: l.id, name: l.n, barcode: l.b, qty: l.qty, price: l.p, discount: lineDiscount(l), net: l.p * l.qty - lineDiscount(l) })),
   };
 }
 

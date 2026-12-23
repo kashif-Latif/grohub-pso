@@ -78,16 +78,15 @@ export function searchProducts(products, query, { limit = 30 } = {}) {
 }
 
 /**
- * Three-field filter for the product grid: keyword (name), barcode, and exact
- * price. Any blank field is ignored; the rest combine with AND — so "nails" + ""
- * + "190" returns nail items that cost exactly 190.
+ * Three-field filter for the product grid: keyword (name), barcode, and price.
+ * Any blank field is ignored; the rest combine with AND. Price matches as it is
+ * typed: "39" finds 39, 390 and 399, cheapest first, so the exact price leads.
  */
 export function filterProducts(products, { kw = "", barcode = "", price = "", limit = 200 } = {}) {
   if (!products || !products.length) return [];
   const words = norm(kw).trim().split(/\s+/).filter(Boolean);
   const bc = String(barcode).trim();
-  const priceStr = String(price).trim();
-  const priceNum = priceStr === "" ? null : Math.round(Number(priceStr));
+  const priceStr = String(price).replace(/[^0-9]/g, "");
   const out = [];
   for (const p of products) {
     if (words.length) {
@@ -100,13 +99,13 @@ export function filterProducts(products, { kw = "", barcode = "", price = "", li
       if (!ok) continue;
     }
     if (bc && !String(p.b ?? "").includes(bc)) continue;
-    if (priceStr !== "") {
-      if (!Number.isFinite(priceNum) || Math.round(Number(p.p)) !== priceNum) continue;
-    }
+    if (priceStr && !String(Math.round(Number(p.p))).startsWith(priceStr)) continue;
     out.push(p);
-    if (out.length >= limit) break;
+    // With a price, every match is needed before sorting by it.
+    if (!priceStr && out.length >= limit) break;
   }
-  return out;
+  if (priceStr) out.sort((a, b) => a.p - b.p);
+  return out.slice(0, limit);
 }
 
 /** Closest matches for a scan that didn't hit an exact barcode ("did you mean"). */

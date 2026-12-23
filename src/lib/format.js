@@ -29,3 +29,11 @@ export const timeOf = (ts) =>
 
 export const dayMonth = (d) =>
   new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** Rupees off a whole sale line. `l.d` is what the cashier typed: "50" = Rs 50 off each piece, "10%" = 10 percent. */
+export function lineDiscount(l) {
+  if (!l.d || l.qty <= 0) return 0;
+  const v = Math.max(0, num(String(l.d).replace(/[%,\s]/g, "")));
+  const off = String(l.d).includes("%") ? Math.round((l.p * l.qty * v) / 100) : v * l.qty;
+  return Math.min(off, l.p * l.qty);
+}
