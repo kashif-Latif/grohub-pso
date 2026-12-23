@@ -10,10 +10,14 @@ import { Skeleton } from "../components/Loader";
 import { longDate, timeOf } from "../lib/format";
 
 /**
- * Head Office: one login per shop. The shop signs in with its login name and
- * password only, opens straight into its own shop, and gets the till screens
- * (sale, shop sales, stock, stock count, customers, expenses, day closing).
+ * Head Office: logins for each shop. A login signs in with its name and
+ * password only and opens straight into its own shop.
+ *  - Cashier: sale, shop sales, stock check, stock count, customers, expenses, day closing.
+ *  - Manager: all of that plus GRN, purchase orders, returns to supplier, suppliers,
+ *    products, stock corrections, stock ledger, count approval and reports.
+ * Head Office keeps everything else (bill edits, reopening days, FBR, logins).
  */
+const TYPES = { cashier: "Cashier", manager: "Manager" };
 export default function ShopLogins() {
   const { shops } = useApp();
   const toast = useToast();
@@ -31,8 +35,8 @@ export default function ShopLogins() {
         toast({ type: "ok", text: `Password changed for "${form.user.login}"` });
       } else {
         if (!form.branch_id) throw new Error("Choose the shop");
-        const r = await pos.shopLoginCreate(Number(form.branch_id), form.name, form.password);
-        toast({ type: "ok", text: `Login "${r.login}" made for ${r.shop}` });
+        const r = await pos.shopLoginCreate(Number(form.branch_id), form.name, form.password, form.type);
+        toast({ type: "ok", text: `${TYPES[r.type]} login "${r.login}" made for ${r.shop}` });
       }
       setForm(null);
       list.reload();
@@ -40,6 +44,17 @@ export default function ShopLogins() {
       toast({ type: "error", text: e.message });
     } finally {
       setBusy(false);
+    }
+  }
+  async function changeType(u) {
+    const to = u.type === "manager" ? "cashier" : "manager";
+    if (!window.confirm(`Make "${u.login}" a ${TYPES[to].toLowerCase()}?`)) return;
+    try {
+      await pos.shopLoginType(u.user_id, to);
+      toast({ type: "ok", text: `"${u.login}" is now a ${TYPES[to].toLowerCase()}. It takes effect on its next sign-in or page reload.` });
+      list.reload();
+    } catch (e) {
+      toast({ type: "error", text: e.message });
     }
   }
   async function toggle(u) {
@@ -55,8 +70,8 @@ export default function ShopLogins() {
 
   return (
     <>
-      <PageHead title="Shop logins" subtitle="Each shop signs in with its own name and password, and sees only its own shop">
-        <button onClick={() => { setShow(false); setForm({ branch_id: "", name: "", password: "" }); }} className="btn-primary focus-ring h-10 px-4">
+      <PageHead title="Shop logins" subtitle="Cashier and manager logins — each signs in with its own name and password and sees only its own shop">
+        <button onClick={() => { setShow(false); setForm({ branch_id: "", name: "", password: "", type: "cashier" }); }} className="btn-primary focus-ring h-10 px-4">
           <Icon name="plus" className="h-4 w-4" /> New shop login
         </button>
       </PageHead>
@@ -75,6 +90,7 @@ export default function ShopLogins() {
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
                   <th className="px-4 py-3 font-semibold">Shop</th>
                   <th className="px-4 py-3 font-semibold">Login name</th>
+                  <th className="px-4 py-3 font-semibold">Type</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold">Last signed in</th>
                   <th className="px-4 py-3" />
@@ -85,10 +101,12 @@ export default function ShopLogins() {
                   <tr key={u.user_id} className="border-b border-line/70 last:border-0">
                     <td className="px-4 py-3 font-semibold text-ink">{u.shop || "—"}</td>
                     <td className="px-4 py-3 text-ink">{u.login}</td>
+                    <td className="px-4 py-3">{u.type === "manager" ? <Pill tone="signal">Manager</Pill> : <Pill tone="plain">Cashier</Pill>}</td>
                     <td className="px-4 py-3">{u.active ? <Pill tone="ok">On</Pill> : <Pill tone="plain">Off</Pill>}</td>
                     <td className="px-4 py-3 text-mist">{u.last_sign_in ? `${longDate(u.last_sign_in)}, ${timeOf(u.last_sign_in)}` : "Never"}</td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1.5">
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        <button onClick={() => changeType(u)} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">{u.type === "manager" ? "Make cashier" : "Make manager"}</button>
                         <button onClick={() => { setShow(false); setForm({ user: u, password: "" }); }} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">Change password</button>
                         <button onClick={() => toggle(u)} className={`press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-paper ${u.active ? "text-danger" : "text-ok"}`}>{u.active ? "Switch off" : "Switch on"}</button>
                       </div>
@@ -115,8 +133,20 @@ export default function ShopLogins() {
                   </select>
                 </div>
                 <div>
+                  <span className="label">Type</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {Object.entries(TYPES).map(([k, l]) => (
+                      <button key={k} type="button" onClick={() => setForm((f) => ({ ...f, type: k }))}
+                        className={`rounded-control border px-3 py-2 text-left text-sm ${form.type === k ? "border-signal bg-signal-soft text-ink" : "border-line bg-white text-mist"}`}>
+                        <b className="block text-ink">{l}</b>
+                        {k === "cashier" ? "Sale, shop sales, stock check, count, customers, expenses, closing" : "Cashier + GRN, purchase orders, suppliers, products, stock, reports"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
                   <label className="label">Login name</label>
-                  <input className="field" autoCapitalize="none" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. fashion paragon" />
+                  <input className="field" autoCapitalize="none" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={form.type === "manager" ? "e.g. fashion dha manager" : "e.g. fashion paragon"} />
                   <p className="mt-1 text-xs text-mist">The shop types this on the Shop sign-in screen. Capital letters don't matter.</p>
                 </div>
               </>

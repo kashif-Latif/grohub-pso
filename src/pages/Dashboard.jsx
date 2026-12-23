@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import * as pos from "../lib/pos";
-import { QUICK_ACTIONS } from "../config/nav";
+import { QUICK_ACTIONS, allowed } from "../config/nav";
 import Icon from "../components/Icon";
 import { Card, Stat, Pill, ErrorNote } from "../components/ui";
 import { Skeleton } from "../components/Loader";
@@ -26,7 +26,7 @@ function QuickTile({ a }) {
 }
 
 export default function Dashboard() {
-  const { shop, isAdmin } = useApp();
+  const { shop, isAdmin, can } = useApp();
   const d = useAsync(() => pos.day(shop.branch_id), [shop.branch_id]);
   const ov = useAsync(() => (isAdmin ? pos.overview() : Promise.resolve(null)), [isAdmin]);
   const v = d.data || {};
@@ -40,7 +40,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-        {QUICK_ACTIONS.filter((a) => isAdmin || !a.admin).map((a) => (
+        {QUICK_ACTIONS.filter((a) => isAdmin || allowed(a, can)).map((a) => (
           <QuickTile key={a.key} a={a} />
         ))}
       </div>

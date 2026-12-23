@@ -166,10 +166,10 @@ export default function Sales() {
                   <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
                     <th className="px-4 py-2.5 font-semibold">Bill</th>
                     <th className="px-4 py-2.5 font-semibold">{tab === "today" ? "Time" : "Date"}</th>
-                    <th className="px-4 py-2.5 font-semibold">Customer</th>
-                    <th className="px-4 py-2.5 font-semibold">Salesperson</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Qty</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Discount</th>
+                    <th className="hidden px-4 py-2.5 font-semibold md:table-cell">Customer</th>
+                    <th className="hidden px-4 py-2.5 font-semibold lg:table-cell">Salesperson</th>
+                    <th className="hidden px-4 py-2.5 text-right font-semibold sm:table-cell">Qty</th>
+                    <th className="hidden px-4 py-2.5 text-right font-semibold md:table-cell">Discount</th>
                     <th className="px-4 py-2.5 text-right font-semibold">Net</th>
                     <th className="px-4 py-2.5 text-right font-semibold">Pay</th>
                   </tr>
@@ -183,11 +183,11 @@ export default function Sales() {
                         {r.edited_at && <span className="ml-2 align-middle"><Pill tone="plain">Edited</Pill></span>}
                         <FbrPill bill={r} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-mist">{tab === "today" ? timeOf(r.sold_at) : <>{longDate(r.sale_date)} <span className="text-xs">{timeOf(r.sold_at)}</span></>}</td>
-                      <td className="px-4 py-2.5 text-mist">{r.customer_name || "—"}</td>
-                      <td className="px-4 py-2.5 text-mist">{r.salesperson_name || "—"}</td>
-                      <td className={`px-4 py-2.5 text-right tnum ${+r.items < 0 ? "text-danger" : "text-ink"}`}>{qty(r.items)}</td>
-                      <td className="px-4 py-2.5 text-right tnum text-mist">{+r.discount ? rs(r.discount) : "—"}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-mist">{tab === "today" ? timeOf(r.sold_at) : <>{longDate(r.sale_date)} <span className="text-xs">{timeOf(r.sold_at)}</span></>}{r.customer_name && <span className="block text-xs md:hidden">{r.customer_name}</span>}</td>
+                      <td className="hidden px-4 py-2.5 text-mist md:table-cell">{r.customer_name || "—"}</td>
+                      <td className="hidden px-4 py-2.5 text-mist lg:table-cell">{r.salesperson_name || "—"}</td>
+                      <td className={`hidden px-4 py-2.5 text-right tnum sm:table-cell ${+r.items < 0 ? "text-danger" : "text-ink"}`}>{qty(r.items)}</td>
+                      <td className="hidden px-4 py-2.5 text-right tnum text-mist md:table-cell">{+r.discount ? rs(r.discount) : "—"}</td>
                       <td className={`px-4 py-2.5 text-right font-semibold tnum ${+r.net < 0 ? "text-danger" : "text-ink"}`}>{rs(r.net)}</td>
                       <td className="px-4 py-2.5 text-right">{payLabel(r)}</td>
                     </tr>

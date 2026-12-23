@@ -8,7 +8,7 @@
  *
  * Bump CACHE when the app ships so old bundles are cleared.
  */
-const CACHE = "grohub-pos-v3";
+const CACHE = "grohub-pos-v4";
 const SHELL = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

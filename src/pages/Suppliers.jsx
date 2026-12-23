@@ -8,7 +8,7 @@ const CFG = {
   plural: "suppliers",
   icon: "truck",
   addLabel: "New supplier",
-  canAdd: "admin",
+  canAdd: "stock",
   totalLabel: "You owe suppliers",
   balanceLabel: "Shop owes",
   owedTone: "text-ink",

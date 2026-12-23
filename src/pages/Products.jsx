@@ -242,9 +242,9 @@ export default function Products() {
               <thead className="sticky top-0 z-10 bg-white">
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
                   <th className="px-4 py-3 font-semibold">Name</th>
-                  <th className="px-4 py-3 font-semibold">Barcode</th>
-                  <th className="px-4 py-3 font-semibold">FBR code</th>
-                  <th className="px-4 py-3 text-right font-semibold">Cost</th>
+                  <th className="hidden px-4 py-3 font-semibold sm:table-cell">Barcode</th>
+                  <th className="hidden px-4 py-3 font-semibold lg:table-cell">FBR code</th>
+                  <th className="hidden px-4 py-3 text-right font-semibold md:table-cell">Cost</th>
                   <th className="px-4 py-3 text-right font-semibold">Sale</th>
                   <th className="px-4 py-3"></th>
                 </tr>
@@ -257,14 +257,14 @@ export default function Products() {
                         <span className="font-semibold text-ink">{p.name}</span>
                         {!p.active && <Pill tone="plain">Hidden</Pill>}
                       </span>
-                      <span className="text-xs text-mist">{[p.department, p.size, p.color].filter(Boolean).join(" · ") || "—"}</span>
+                      <span className="text-xs text-mist"><span className="tnum sm:hidden">{p.barcode} · </span>{[p.department, p.size, p.color].filter(Boolean).join(" · ") || "—"}</span>
                     </td>
-                    <td className="px-4 py-3 tnum text-mist">{p.barcode}</td>
-                    <td className="px-4 py-3">
+                    <td className="hidden px-4 py-3 tnum text-mist sm:table-cell">{p.barcode}</td>
+                    <td className="hidden px-4 py-3 lg:table-cell">
                       <span className="block tnum text-ink">{p.pct_code || "—"}</span>
                       <span className="flex items-center gap-1.5 text-xs text-mist">{p.pct_label}{p.pct_source === "department" && <Pill tone="warn">Check</Pill>}</span>
                     </td>
-                    <td className="px-4 py-3 text-right tnum text-mist">{rs(p.cost_price)}</td>
+                    <td className="hidden px-4 py-3 text-right tnum text-mist md:table-cell">{rs(p.cost_price)}</td>
                     <td className="px-4 py-3 text-right font-semibold tnum text-ink">{rs(p.retail_price)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-1.5">

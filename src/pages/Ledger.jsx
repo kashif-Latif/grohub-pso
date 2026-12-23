@@ -103,11 +103,11 @@ export default function Ledger() {
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
-                    <th className="px-4 py-2.5 font-semibold">When</th>
+                    <th className="hidden px-4 py-2.5 font-semibold sm:table-cell">When</th>
                     <th className="px-4 py-2.5 font-semibold">Type</th>
                     <th className="px-4 py-2.5 font-semibold">Article</th>
                     <th className="px-4 py-2.5 text-right font-semibold">Qty</th>
-                    <th className="px-4 py-2.5 font-semibold">Ref</th>
+                    <th className="hidden px-4 py-2.5 font-semibold md:table-cell">Ref</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -115,14 +115,15 @@ export default function Ledger() {
                     const k = KIND[r.kind] || { label: r.kind, tone: "plain" };
                     return (
                       <tr key={r.id} className="border-b border-line/70 last:border-0 hover:bg-paper/60">
-                        <td className="whitespace-nowrap px-4 py-2 text-mist">{longDate(r.at)}<span className="ml-1 text-xs">{timeOf(r.at)}</span></td>
+                        <td className="hidden whitespace-nowrap px-4 py-2 text-mist sm:table-cell">{longDate(r.at)}<span className="ml-1 text-xs">{timeOf(r.at)}</span></td>
                         <td className="px-4 py-2"><Pill tone={k.tone}>{k.label}</Pill></td>
                         <td className="px-4 py-2">
                           <span className="block font-semibold text-ink">{r.name}</span>
                           <span className="text-xs text-mist">{r.barcode}</span>
+                          <span className="block text-xs text-mist md:hidden">{[r.ref, longDate(r.at).replace(/^\w+, /, "")].filter(Boolean).join(" · ")}</span>
                         </td>
                         <td className={`px-4 py-2 text-right font-bold tnum ${r.qty < 0 ? "text-danger" : "text-ok"}`}>{r.qty > 0 ? "+" : ""}{qty(r.qty)}</td>
-                        <td className="px-4 py-2 text-mist">
+                        <td className="hidden px-4 py-2 text-mist md:table-cell">
                           {r.ref || "—"}
                           {r.note && <span className="block text-xs">{r.note}</span>}
                         </td>

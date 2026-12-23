@@ -295,6 +295,20 @@ export const reportData = (branch, code, from, to, opts = {}) =>
   rpc("pos_report_data", { p_branch: branch, p_code: code, p_from: from, p_to: to, p_opts: opts });
 /* ---- shop logins (Head Office) ---- */
 export const shopLogins = () => rpc("pos_shop_logins");
-export const shopLoginCreate = (branch, name, password) => rpc("pos_shop_login_create", { p_branch: branch, p_name: name, p_password: password });
+export const shopLoginCreate = (branch, name, password, type = "cashier") => rpc("pos_shop_login_create", { p_branch: branch, p_name: name, p_password: password, p_type: type });
 export const shopLoginPassword = (user, password) => rpc("pos_shop_login_password", { p_user: user, p_password: password });
 export const shopLoginActive = (user, active) => rpc("pos_shop_login_active", { p_user: user, p_active: active });
+/** What this login may do ({ sell, stock, reports, manage, super }); cached so an offline reload keeps the menu. */
+export async function myAccess(userId) {
+  const key = `grohub-pos-access:${userId}`;
+  try {
+    const a = await rpc("pos_my_access");
+    try { localStorage.setItem(key, JSON.stringify(a)); } catch { /* private mode */ }
+    return a;
+  } catch (e) {
+    try { const r = localStorage.getItem(key); if (r) return JSON.parse(r); } catch { /* ignore */ }
+    if (isNetworkError(e)) return { sell: true };
+    throw e;
+  }
+}
+export const shopLoginType = (user, type) => rpc("pos_shop_login_type", { p_user: user, p_type: type });

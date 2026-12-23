@@ -249,7 +249,7 @@ export default function Reports() {
               ) : (
                 <Card className="!p-0">
                   <div className="max-h-[68vh] overflow-auto">
-                    <table className="w-full text-sm">
+                    <table className="sticky-first w-full whitespace-nowrap text-sm">
                       <thead className="sticky top-0 z-10 bg-white">
                         <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
                           {cols.map((c) => <th key={c.k} className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.t === "text" || c.t === "date" ? "" : "text-right"}`}>{c.l}</th>)}

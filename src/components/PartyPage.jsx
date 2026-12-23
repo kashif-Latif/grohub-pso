@@ -16,7 +16,8 @@ import { rs, num, longDate, timeOf } from "../lib/format";
  * it and records payments, opening balances and corrections.
  */
 export default function PartyPage({ cfg }) {
-  const { shop, isAdmin } = useApp();
+  const { shop, isAdmin, can } = useApp();
+  const canAdd = cfg.canAdd === "all" || isAdmin || (cfg.canAdd === "stock" && !!can?.stock);
   const toast = useToast();
   const [q, setQ] = useState("");
   const list = useAsync(() => cfg.list(shop.branch_id), [shop.branch_id]);
@@ -93,7 +94,7 @@ export default function PartyPage({ cfg }) {
   return (
     <>
       <PageHead title={cfg.title} subtitle={`${shop.name} · ${cfg.subtitle}`}>
-        {(cfg.canAdd === "all" || isAdmin) && (
+        {canAdd && (
           <button onClick={() => setEdit({})} className="btn-primary focus-ring h-10 px-4"><Icon name="plus" className="h-4 w-4" /> {cfg.addLabel}</button>
         )}
       </PageHead>
@@ -167,7 +168,7 @@ export default function PartyPage({ cfg }) {
                 <p className="text-2xl font-extrabold tnum text-ink">{rs(stmt.balance)}</p>
               </div>
               <p className="text-sm text-mist">{[stmt.phone, stmt.address, stmt.ntn && `NTN ${stmt.ntn}`].filter(Boolean).join(" · ")}</p>
-              {(cfg.canAdd === "all" || isAdmin) && (
+              {canAdd && (
                 <button onClick={() => { setEdit({ ...stmt }); setStmt(null); }} className="btn-quiet focus-ring ml-auto h-9 px-3 text-sm"><Icon name="edit" className="h-4 w-4" /> Edit</button>
               )}
             </div>

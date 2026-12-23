@@ -21,7 +21,8 @@ const COLS = [
 
 /** Shop stock: only one page of articles is loaded (100 by default); the server searches all 19k. */
 export default function Stock() {
-  const { shop, isAdmin } = useApp();
+  const { shop, isAdmin: headOffice, can } = useApp();
+  const isAdmin = headOffice || !!can?.stock; // cost and corrections: Head Office and shop managers
   const toast = useToast();
   const [query, setQuery] = useState("");
   const q = useDebounced(query);
@@ -118,10 +119,10 @@ export default function Stock() {
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
-                    <th className="px-3 py-2.5 font-semibold">#</th>
+                    <th className="hidden px-3 py-2.5 font-semibold sm:table-cell">#</th>
                     <th className="px-3 py-2.5 font-semibold">Article</th>
-                    <th className="px-3 py-2.5 font-semibold">Barcode</th>
-                    {isAdmin && <th className="px-3 py-2.5 text-right font-semibold">Cost</th>}
+                    <th className="hidden px-3 py-2.5 font-semibold sm:table-cell">Barcode</th>
+                    {isAdmin && <th className="hidden px-3 py-2.5 text-right font-semibold md:table-cell">Cost</th>}
                     <th className="px-3 py-2.5 text-right font-semibold">Price</th>
                     <th className="px-3 py-2.5 text-right font-semibold">Stock</th>
                     <th className="px-3 py-2.5"></th>
@@ -130,13 +131,13 @@ export default function Stock() {
                 <tbody>
                   {rows.map((p, i) => (
                     <tr key={p.id} className="border-b border-line/70 last:border-0 hover:bg-paper/60">
-                      <td className="px-3 py-2 text-xs text-mist tnum">{page.offset + i + 1}</td>
+                      <td className="hidden px-3 py-2 text-xs text-mist tnum sm:table-cell">{page.offset + i + 1}</td>
                       <td className="px-3 py-2">
                         <span className="block font-semibold text-ink">{p.n}</span>
-                        <span className="text-xs text-mist">{[p.d, p.s, p.c].filter(Boolean).join(" · ") || "—"}</span>
+                        <span className="text-xs text-mist"><span className="tnum sm:hidden">{p.b} · </span>{[p.d, p.s, p.c].filter(Boolean).join(" · ") || "—"}</span>
                       </td>
-                      <td className="px-3 py-2 tnum text-mist">{p.b}</td>
-                      {isAdmin && <td className="px-3 py-2 text-right tnum text-mist">{rs(p.cost)}</td>}
+                      <td className="hidden px-3 py-2 tnum text-mist sm:table-cell">{p.b}</td>
+                      {isAdmin && <td className="hidden px-3 py-2 text-right tnum text-mist md:table-cell">{rs(p.cost)}</td>}
                       <td className="px-3 py-2 text-right tnum">{rs(p.p)}</td>
                       <td className={`px-3 py-2 text-right font-bold tnum ${p.q < 0 ? "text-danger" : +p.q === 0 ? "text-mist" : "text-ink"}`}>{qty(p.q)}</td>
                       <td className="px-3 py-2 text-right">

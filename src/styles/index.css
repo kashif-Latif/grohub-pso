@@ -346,3 +346,43 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .splash-scan, .brand-splash, .skeleton::after, .toast, .modal-backdrop, .modal-panel, .page-enter { animation: none; }
 }
+
+/* ── Phones, tablets, iPhone ────────────────────────────────────────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* No double-tap zoom delay and no grey flash on taps. */
+a, button, input, select, textarea, label, [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* iPhone zooms into any field with text under 16px; keep every field at 16px on phones. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+/* Scroll areas: smooth momentum, and a sheet never scrolls the page behind it. */
+.overflow-auto, .overflow-y-auto, .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+/* Phones and tablets: frosted glass and drifting light cost battery and make scrolling stutter,
+   so they get solid surfaces instead. Desktops keep the full look. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .card, .glass, .chrome {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .card { background: rgba(255, 255, 255, 0.95); }
+  .chrome { background-color: rgba(255, 255, 255, 0.97) !important; }
+  .blob { animation: none; }
+}
+/* Wide tables: the first column stays put while the rest scrolls sideways on a phone. */
+@media (max-width: 639px) {
+  .sticky-first th:first-child, .sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+  }
+}

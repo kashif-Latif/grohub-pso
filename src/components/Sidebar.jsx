@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { NAV_GROUPS } from "../config/nav";
+import { NAV_GROUPS, allowed } from "../config/nav";
 import { fbrAlerts } from "../lib/pos";
 import Icon from "./Icon";
 import Logo from "./Logo";
@@ -53,7 +53,7 @@ function ShopSwitcher({ shops, branchId, onShopChange }) {
   );
 }
 
-export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onShopChange, isAdmin }) {
+export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onShopChange, isAdmin, can }) {
   const current = shops.find((s) => Number(s.branch_id) === Number(branchId));
   const [fbrCount, setFbrCount] = useState(0);
   const { pathname } = useLocation();
@@ -69,7 +69,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
     <>
       {open && <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-30 bg-ink/40 lg:hidden" />}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-white/50 bg-white/70 backdrop-blur-xl transition-transform duration-200 lg:translate-x-0 ${
+        className={`chrome fixed inset-y-0 left-0 z-40 flex w-[min(272px,86vw)] flex-col border-r border-white/50 bg-white/70 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-transform duration-200 lg:w-[248px] lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -81,7 +81,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
         </div>
 
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="POS menu">
-          {NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => isAdmin || !i.admin) })).filter((g) => g.items.length).map((group) => (
+          {NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => isAdmin || allowed(i, can)) })).filter((g) => g.items.length).map((group) => (
             <div key={group.label}>
               <p className="eyebrow mb-1.5 px-3">{group.label}</p>
               <div className="space-y-0.5">

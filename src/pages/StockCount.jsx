@@ -26,7 +26,8 @@ const when = (ts) => (ts ? `${longDate(ts)}, ${timeOf(ts)}` : "—");
  * allowed for by the database, so the shop does not have to close.
  */
 export default function StockCount() {
-  const { shop, isAdmin } = useApp();
+  const { shop, isAdmin: headOffice, can } = useApp();
+  const isAdmin = headOffice || !!can?.stock; // shop managers approve their own counts
   const toast = useToast();
   const cur = useAsync(() => pos.countCurrent(shop.branch_id), [shop.branch_id]);
   const hist = useAsync(() => pos.countHistory(shop.branch_id), [shop.branch_id]);
@@ -245,7 +246,7 @@ export default function StockCount() {
             <Card className="space-y-3">
               <p className="text-base text-ink">
                 Submitted by <b>{count.submitted_name || "—"}</b> on {when(count.submitted_at)}.{" "}
-                {isAdmin ? "Review the differences and approve to correct the stock." : "Waiting for Head Office to approve."}
+                {isAdmin ? "Review the differences and approve to correct the stock." : "Waiting for the manager or Head Office to approve."}
               </p>
               {isAdmin && (
                 <div className="flex flex-wrap gap-2">
