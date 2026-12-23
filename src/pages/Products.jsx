@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import { useToast } from "../components/Toast";
@@ -7,17 +7,26 @@ import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
 import { Skeleton } from "../components/Loader";
-import { rs, qty, num, today } from "../lib/format";
+import { rs, num, today } from "../lib/format";
 import { printLabels } from "../lib/labels";
+import Pager, { ExportButtons } from "../components/Pager";
+import { useDebounced } from "../lib/useDebounced";
+import { exportXlsx, exportPdf, readSheet } from "../lib/exportFile";
 
 const BLANK = { name: "", department: "", size: "", color: "", cost_price: "", retail_price: "", commission: "", barcode: "", active: true, pct_code: "", pct_label: "", pct_source: "" };
 
 export default function Products() {
   const { shop } = useApp();
   const toast = useToast();
-  const q = useAsync(() => pos.productsOf(shop.catalog), [shop.catalog]);
-  const items = q.data || [];
   const [query, setQuery] = useState("");
+  const dq = useDebounced(query);
+  const [filter, setFilter] = useState("all");
+  const [page, setPage] = useState({ offset: 0, limit: 100 });
+  useEffect(() => setPage((p) => ({ ...p, offset: 0 })), [dq, filter, shop.catalog]);
+  // Only one page is loaded; the server searches all products.
+  const q = useAsync(() => pos.productsPage(shop.catalog, dq, filter, page.offset, page.limit), [shop.catalog, dq, filter, page.offset, page.limit]);
+  const items = q.data?.rows || [];
+  const [exporting, setExporting] = useState(false);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -25,16 +34,24 @@ export default function Products() {
 
   const COLS = ["barcode", "name", "department", "size", "color", "cost_price", "retail_price", "commission", "active", "pct_code", "pct_label"];
 
-  function exportCsv() {
-    const esc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const lines = [COLS.join(",")].concat(items.map((p) => COLS.map((c) => esc(p[c])).join(",")));
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${shop.catalog}-products-${today()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  // Export every product that matches the search (same columns the import reads back).
+  async function doExport(kind) {
+    setExporting(true);
+    try {
+      const all = [];
+      for (let off = 0; ; off += 5000) {
+        const r = await pos.productsPage(shop.catalog, dq, filter, off, 5000);
+        all.push(...r.rows);
+        if (all.length >= r.total || !r.rows.length) break;
+      }
+      const columns = COLS.map((c) => ({ k: c, l: c, t: ["cost_price", "retail_price", "commission"].includes(c) ? "money" : "text" }));
+      const meta = { title: `Products ${shop.catalog}`, subtitle: `${all.length} products · ${today()}`, columns, rows: all, file: `${shop.catalog} products ${today()}` };
+      await (kind === "pdf" ? exportPdf({ ...meta, columns: columns.filter((c) => !["active", "pct_label", "commission"].includes(c.k)) }) : exportXlsx(meta));
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    } finally {
+      setExporting(false);
+    }
   }
 
   function parseCsv(text) {
@@ -59,7 +76,8 @@ export default function Products() {
     if (!file) return;
     setImporting(true);
     try {
-      const rows = parseCsv(await file.text()).filter((r) => r.some((c) => String(c).trim() !== ""));
+      const isCsv = /\.csv$/i.test(file.name);
+      const rows = (isCsv ? parseCsv(await file.text()) : await readSheet(file)).filter((r) => r.some((c) => String(c).trim() !== ""));
       if (rows.length < 2) return toast({ type: "error", text: "CSV has no rows. Keep the header line (export one first to see the format)." });
       const header = rows[0].map((h) => h.trim().toLowerCase());
       const at = (names) => { for (const n of names) { const i = header.indexOf(n); if (i >= 0) return i; } return -1; };
@@ -107,21 +125,20 @@ export default function Products() {
       : [...l, { id: p.id, barcode: p.barcode, name: p.name, price: p.retail_price, qty: 1 }]));
   const setLabelQty = (id, q) => setLabelItems((l) => l.map((x) => (x.id === id ? { ...x, qty: Math.max(1, q) } : x)));
   const removeLabel = (id) => setLabelItems((l) => l.filter((x) => x.id !== id));
-  const labelMatches = useMemo(() => {
-    const s = labelQuery.trim().toLowerCase();
-    return s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s)).slice(0, 20) : [];
-  }, [labelQuery, items]);
+  const lq = useDebounced(labelQuery);
+  const [labelMatches, setLabelMatches] = useState([]);
+  useEffect(() => {
+    if (!lq.trim()) return setLabelMatches([]);
+    let live = true;
+    pos.productsPage(shop.catalog, lq, "active", 0, 20).then((r) => live && setLabelMatches(r.rows)).catch(() => {});
+    return () => { live = false; };
+  }, [lq, shop.catalog]);
   function doPrintLabels() {
     if (!labelItems.length) return toast({ type: "error", text: "Add at least one product" });
     printLabels(labelItems, { widthMm: labelSize.w, heightMm: labelSize.h, columns: labelSize.cols, shopName: shop.name });
   }
 
-  const CAP = 500;
-  const matched = useMemo(() => {
-    const s = query.trim().toLowerCase();
-    return s ? items.filter((p) => p.name.toLowerCase().includes(s) || String(p.barcode).includes(s) || p.pct_code === s || (s === "check" && p.pct_source === "department")) : items;
-  }, [query, items]);
-  const shown = matched.slice(0, CAP);
+  const shown = items;
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -175,13 +192,11 @@ export default function Products() {
     <>
       <PageHead title="Products" subtitle={`${shop.name} · list ${shop.catalog}`}>
         <div className="flex flex-wrap gap-2">
-          <button onClick={exportCsv} className="btn-quiet focus-ring h-10" title="Download all products as CSV">
-            <Icon name="send" className="h-4 w-4" /> Export
-          </button>
-          <button onClick={() => fileRef.current?.click()} disabled={importing} className="btn-quiet focus-ring h-10" title="Import products / barcodes from CSV">
+          <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />
+          <button onClick={() => fileRef.current?.click()} disabled={importing} className="btn-quiet focus-ring h-10" title="Import products / barcodes from Excel or CSV">
             <Icon name="receive" className="h-4 w-4" /> {importing ? "Importing…" : "Import"}
           </button>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} className="hidden" />
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={onImportFile} className="hidden" />
           <button onClick={() => setLabelOpen(true)} className="btn-quiet focus-ring h-10" title="Print barcode labels">
             <Icon name="tag" className="h-4 w-4" /> Labels
           </button>
@@ -198,27 +213,33 @@ export default function Products() {
         <input className="field pl-10" placeholder="Search name, barcode or FBR code (type “check” for codes to review)" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
-      {!q.loading && !q.error && (
+      {q.data && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <Pill tone="signal">{items.length.toLocaleString("en-PK")} products in {shop.catalog}</Pill>
-          {query && <Pill tone="plain">{matched.length.toLocaleString("en-PK")} match “{query}”</Pill>}
-          {matched.length > CAP && <span className="text-xs text-mist">Showing first {CAP} — search by name or barcode to find the rest.</span>}
+          <Pill tone="signal">{Number(q.data.all).toLocaleString("en-PK")} products in {shop.catalog}</Pill>
+          {dq && <Pill tone="plain">{Number(q.data.total).toLocaleString("en-PK")} match “{dq}”</Pill>}
+          <div className="ml-auto inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
+            {[["all", "All"], ["active", "Active"], ["hidden", "Hidden"]].map(([k, l]) => (
+              <button key={k} onClick={() => setFilter(k)} className={`h-8 rounded-[8px] px-3 text-sm font-semibold ${filter === k ? "bg-white text-ink shadow-card" : "text-mist"}`}>{l}</button>
+            ))}
+          </div>
         </div>
       )}
 
       {q.error ? (
         <ErrorNote error={q.error} onRetry={q.reload} />
-      ) : q.loading ? (
+      ) : !q.data ? (
         <Skeleton className="h-64" />
-      ) : shown.length === 0 ? (
-        <Card>
-          <Empty icon="tag" title="No products" hint="Add the first product for this shop list." />
-        </Card>
       ) : (
         <Card className="!p-0">
-          <div className="overflow-x-auto">
+          <div className="border-b border-line px-4 py-2.5">
+            <Pager total={Number(q.data.total)} offset={page.offset} limit={page.limit} busy={q.loading} onChange={(offset, limit) => setPage({ offset, limit })} />
+          </div>
+          {shown.length === 0 ? (
+            <Empty icon="tag" title="No products" hint={dq ? "Nothing matches the search." : "Add the first product for this shop list."} />
+          ) : (
+          <div className="max-h-[65vh] overflow-auto">
             <table className="w-full text-sm">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white">
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-mist">
                   <th className="px-4 py-3 font-semibold">Name</th>
                   <th className="px-4 py-3 font-semibold">Barcode</th>
@@ -260,6 +281,7 @@ export default function Products() {
               </tbody>
             </table>
           </div>
+          )}
         </Card>
       )}
 

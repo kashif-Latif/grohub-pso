@@ -14,7 +14,7 @@ export default function SupplierReturns() {
   const { shop } = useApp();
   const toast = useToast();
   const sups = useAsync(() => pos.suppliers(shop.branch_id), [shop.branch_id]);
-  const cat = useAsync(() => pos.catalog(shop.branch_id), [shop.branch_id]);
+  const cat = useAsync(() => pos.catalogFast(shop.branch_id), [shop.branch_id]);
   const list = useAsync(() => pos.supplierReturns(shop.branch_id), [shop.branch_id]);
   const [sup, setSup] = useState(null);
   const [lines, setLines] = useState([]);

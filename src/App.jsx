@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { supabase } from "./lib/supabase";
 import { Splash } from "./components/Loader";
@@ -6,23 +6,25 @@ import AppShell from "./components/AppShell";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Sale from "./pages/Sale";
-import Sales from "./pages/Sales";
-import Stock from "./pages/Stock";
-import Receive from "./pages/Receive";
-import SendStock from "./pages/SendStock";
-import Transfers from "./pages/Transfers";
-import Products from "./pages/Products";
-import Ledger from "./pages/Ledger";
-import Expenses from "./pages/Expenses";
-import DayClose from "./pages/DayClose";
-import Reports from "./pages/Reports";
-import Fbr from "./pages/Fbr";
-import StockCount from "./pages/StockCount";
-import Customers from "./pages/Customers";
-import Suppliers from "./pages/Suppliers";
-import Salespeople from "./pages/Salespeople";
-import PurchaseOrders from "./pages/PurchaseOrders";
-import SupplierReturns from "./pages/SupplierReturns";
+
+// Screens other than the till load only when opened, so the till starts fast.
+const Sales = lazy(() => import("./pages/Sales"));
+const Stock = lazy(() => import("./pages/Stock"));
+const Receive = lazy(() => import("./pages/Receive"));
+const SendStock = lazy(() => import("./pages/SendStock"));
+const Transfers = lazy(() => import("./pages/Transfers"));
+const Products = lazy(() => import("./pages/Products"));
+const Ledger = lazy(() => import("./pages/Ledger"));
+const Expenses = lazy(() => import("./pages/Expenses"));
+const DayClose = lazy(() => import("./pages/DayClose"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Fbr = lazy(() => import("./pages/Fbr"));
+const StockCount = lazy(() => import("./pages/StockCount"));
+const Customers = lazy(() => import("./pages/Customers"));
+const Suppliers = lazy(() => import("./pages/Suppliers"));
+const Salespeople = lazy(() => import("./pages/Salespeople"));
+const PurchaseOrders = lazy(() => import("./pages/PurchaseOrders"));
+const SupplierReturns = lazy(() => import("./pages/SupplierReturns"));
 
 export default function App() {
   const [session, setSession] = useState(undefined);

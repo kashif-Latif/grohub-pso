@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
@@ -9,7 +9,7 @@ import { AppContext } from "../lib/appContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useToast } from "./Toast";
-import { Splash } from "./Loader";
+import { Splash, Spinner } from "./Loader";
 import { ErrorNote } from "./ui";
 
 function useOnline() {
@@ -146,7 +146,9 @@ export default function AppShell({ session }) {
               <div className="card p-8 text-center text-mist">This login has no shop access yet. Ask Head Office to assign a shop.</div>
             ) : (
               <div key={location.pathname} className="page-enter">
-                <Outlet context={ctx} />
+                <Suspense fallback={<Spinner label="Opening" />}>
+                  <Outlet context={ctx} />
+                </Suspense>
               </div>
             )}
           </main>

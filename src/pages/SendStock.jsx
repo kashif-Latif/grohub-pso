@@ -11,7 +11,7 @@ import { qty } from "../lib/format";
 export default function SendStock() {
   const { shop, shops } = useApp();
   const toast = useToast();
-  const cat = useAsync(() => pos.catalog(shop.branch_id), [shop.branch_id]);
+  const cat = useAsync(() => pos.catalogFast(shop.branch_id), [shop.branch_id]);
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState([]);

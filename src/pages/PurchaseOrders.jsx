@@ -21,7 +21,7 @@ export default function PurchaseOrders() {
   const [tab, setTab] = useState("pending");
   const list = useAsync(() => pos.poList(shop.branch_id, tab === "pending" ? "pending" : null), [shop.branch_id, tab]);
   const sups = useAsync(() => pos.suppliers(shop.branch_id), [shop.branch_id]);
-  const cat = useAsync(() => pos.catalog(shop.branch_id), [shop.branch_id]);
+  const cat = useAsync(() => pos.catalogFast(shop.branch_id), [shop.branch_id]);
   const [busy, setBusy] = useState(false);
 
   // new order

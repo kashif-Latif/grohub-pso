@@ -59,6 +59,17 @@ export async function catalog(branch) {
   }
 }
 
+/** Catalog for item pickers: the saved copy straight away (refreshed in the
+ *  background), so screens open instantly instead of waiting for 19k rows. */
+export async function catalogFast(branch) {
+  const cached = (await getCatalog(branch))?.products;
+  if (cached?.length) {
+    catalogFresh(branch).catch(() => {});
+    return cached;
+  }
+  return catalog(branch);
+}
+
 /** Last cached catalog for a branch — instant, and works with no internet. */
 export const cachedCatalog = async (branch) => (await getCatalog(branch))?.products || [];
 
@@ -201,8 +212,8 @@ export const expensesOfDay = (branch, date) =>
   );
 
 /* ---- day closing ---- */
-export const closeDay = (branch, counted, note = null) =>
-  rpc("pos_close_day", { p_branch: branch, p_counted: counted, p_note: note });
+export const closeDay = (branch, counted, note = null, notes = null) =>
+  rpc("pos_close_day", { p_branch: branch, p_counted: counted, p_note: note, p_notes: notes });
 export const reopenDay = (branch, date) => rpc("pos_reopen_day", { p_branch: branch, p_date: date });
 
 /** Full product rows for the Products editor. Pages past PostgREST's 1000-row
@@ -266,3 +277,19 @@ export const poGet = (id) => rpc("pos_po_get", { p_po: id });
 export const poClose = (id) => rpc("pos_po_cancel", { p_po: id });
 export const supplierReturn = (p) => rpc("pos_supplier_return", { p });
 export const supplierReturns = (branch) => rpc("pos_supplier_returns_list", { p_branch: branch });
+
+/* ---- paged lists (server does the searching, the page only holds what is shown) ---- */
+export const stockPage = (branch, q, filter, offset, limit) =>
+  rpc("pos_stock_page", { p_branch: branch, p_q: q || null, p_filter: filter || "all", p_offset: offset, p_limit: limit });
+export const productsPage = (catalog, q, filter, offset, limit) =>
+  rpc("pos_products_page", { p_catalog: catalog, p_q: q || null, p_filter: filter || "all", p_offset: offset, p_limit: limit });
+export const ledgerPage = (branch, { q, kind, from, to } = {}, offset = 0, limit = 100) =>
+  rpc("pos_ledger_page", { p_branch: branch, p_q: q || null, p_kind: kind || null, p_from: from || null, p_to: to || null, p_offset: offset, p_limit: limit });
+export const salesPage = (branch, { from, to, q, kind, pay } = {}, offset = 0, limit = 100) =>
+  rpc("pos_sales_page", { p_branch: branch, p_from: from, p_to: to, p_q: q || null, p_kind: kind || null, p_pay: pay || null, p_offset: offset, p_limit: limit });
+/* ---- bill edit (Head Office) ---- */
+export const editSale = (p) => rpc("pos_sale_edit", { p });
+export const saleEdits = (id) => rpc("pos_sale_edits_of", { p_sale: id });
+/* ---- reports ---- */
+export const reportData = (branch, code, from, to, opts = {}) =>
+  rpc("pos_report_data", { p_branch: branch, p_code: code, p_from: from, p_to: to, p_opts: opts });

@@ -7,6 +7,10 @@ import { Card, PageHead, Stat, ErrorNote, Pill } from "../components/ui";
 import { Skeleton } from "../components/Loader";
 import { rs, num, today, longDate } from "../lib/format";
 
+// Pakistani notes and coins, counted like Nimbus "Cash Notes Entry": count × value = total.
+const NOTES = [5000, 1000, 500, 100, 50, 20, 10, 5, 2, 1];
+const notesTotal = (n) => NOTES.reduce((t, d) => t + d * num(n[d]), 0);
+
 export default function DayClose() {
   const { shop, isAdmin } = useApp();
   const toast = useToast();
@@ -16,21 +20,26 @@ export default function DayClose() {
   const closed = v.closed;
   const isToday = date === today();
 
-  const [counted, setCounted] = useState("");
+  const [notes, setNotes] = useState({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setCounted("");
+    setNotes({});
     setNote("");
   }, [date, shop.branch_id]);
 
+  const touched = NOTES.some((d) => notes[d] !== undefined && notes[d] !== "");
+  const counted = touched ? notesTotal(notes) : "";
   const diff = counted === "" ? null : num(counted) - num(v.expected_cash);
+  const inflow = num(v.cash_sales) + num(v.customer_receipts);
+  const outflow = num(v.cash_refunds) + num(v.expenses) + num(v.supplier_payments);
 
   async function close() {
-    if (counted === "") return toast({ type: "error", text: "Count the cash and enter it" });
+    if (counted === "") return toast({ type: "error", text: "Count the notes in the drawer and enter how many of each" });
     setBusy(true);
     try {
-      await pos.closeDay(shop.branch_id, num(counted), note.trim() || null);
+      const counts = Object.fromEntries(NOTES.filter((d) => num(notes[d]) > 0).map((d) => [d, num(notes[d])]));
+      await pos.closeDay(shop.branch_id, num(counted), note.trim() || null, counts);
       toast({ type: "ok", text: "Day closed" });
       q.reload();
     } catch (e) {
@@ -78,8 +87,21 @@ export default function DayClose() {
               )}
               {num(v.supplier_payments) > 0 && <Stat label="Paid to suppliers (cash)" value={rs(v.supplier_payments)} tone="plain" icon="truck" />}
             </div>
+            <Card className="mt-3 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1 text-sm">
+                <p className="mb-1 font-bold text-ink">Cash in (+) <span className="float-right tnum text-ok">{rs(inflow)}</span></p>
+                <Row k="Cash sales" v={rs(v.cash_sales)} />
+                <Row k="Customer receipts (udhaar)" v={rs(v.customer_receipts)} />
+              </div>
+              <div className="space-y-1 text-sm">
+                <p className="mb-1 font-bold text-ink">Cash out (−) <span className="float-right tnum text-danger">{rs(outflow)}</span></p>
+                <Row k="Cash refunds" v={rs(v.cash_refunds)} />
+                <Row k="Expenses" v={rs(v.expenses)} />
+                <Row k="Supplier payments" v={rs(v.supplier_payments)} />
+              </div>
+            </Card>
             <Card className="mt-3 flex items-center justify-between">
-              <span className="text-md font-bold text-ink">Cash that should be in the drawer</span>
+              <span className="text-md font-bold text-ink">Cash that should be in the drawer <span className="block text-xs font-normal text-mist">opening {rs(v.opening_cash)} + in {rs(inflow)} − out {rs(outflow)}</span></span>
               <span className="text-xl font-extrabold tnum text-signal">{rs(v.expected_cash)}</span>
             </Card>
           </div>
@@ -96,6 +118,13 @@ export default function DayClose() {
                   <Row k="Expected" v={rs(closed.expected_cash)} />
                   <Row k="Difference" v={`${closed.difference >= 0 ? "+" : ""}${rs(closed.difference)}`} strong tone={Math.abs(closed.difference) < 1 ? "ok" : "danger"} />
                 </div>
+                {closed.cash_notes && Object.keys(closed.cash_notes).length > 0 && (
+                  <div className="rounded-control border border-line p-2 text-sm">
+                    {NOTES.filter((d) => closed.cash_notes[d]).map((d) => (
+                      <Row key={d} k={`Rs ${d.toLocaleString("en-PK")} × ${closed.cash_notes[d]}`} v={rs(d * closed.cash_notes[d])} />
+                    ))}
+                  </div>
+                )}
                 {closed.note && <p className="rounded-control bg-paper p-3 text-sm text-mist">{closed.note}</p>}
                 {isAdmin && (
                   <button onClick={reopen} disabled={busy} className="btn-quiet focus-ring w-full">
@@ -106,9 +135,30 @@ export default function DayClose() {
             ) : isToday ? (
               <Card className="space-y-3">
                 <h3 className="text-md font-bold text-ink">Close the day</h3>
-                <div>
-                  <label className="label">Cash counted in drawer</label>
-                  <input className="field" inputMode="numeric" value={counted} onChange={(e) => setCounted(e.target.value)} placeholder={rs(v.expected_cash)} />
+                <div className="overflow-hidden rounded-control border border-line">
+                  <table className="w-full text-sm">
+                    <thead className="bg-paper text-left text-xs uppercase tracking-wide text-mist">
+                      <tr><th className="px-3 py-2">Note</th><th className="px-2 py-2 text-center">How many</th><th className="px-3 py-2 text-right">Total</th></tr>
+                    </thead>
+                    <tbody>
+                      {NOTES.map((d, i) => (
+                        <tr key={d} className="border-t border-line/70">
+                          <td className="px-3 py-1 font-semibold text-ink tnum">{d >= 10 ? `Rs ${d.toLocaleString("en-PK")}` : `Rs ${d} coin`}</td>
+                          <td className="px-2 py-1 text-center">
+                            <input className="h-9 w-20 rounded-lg border border-line bg-tint-amber/30 text-center font-bold tnum focus:border-signal focus:outline-none" inputMode="numeric"
+                              value={notes[d] ?? ""} placeholder="0" autoFocus={i === 0}
+                              onChange={(e) => setNotes((n) => ({ ...n, [d]: e.target.value.replace(/\D/g, "") }))}
+                              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.closest("tr")?.nextElementSibling?.querySelector("input")?.focus(); } }} />
+                          </td>
+                          <td className="px-3 py-1 text-right tnum">{num(notes[d]) ? rs(d * num(notes[d])) : "—"}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-line bg-paper font-extrabold">
+                        <td className="px-3 py-2">Cash counted</td><td />
+                        <td className="px-3 py-2 text-right tnum text-ink">{rs(notesTotal(notes))}</td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
                 {diff !== null && (
                   <p className={`text-base font-semibold ${Math.abs(diff) < 1 ? "text-ok" : "text-danger"}`}>

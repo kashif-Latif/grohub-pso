@@ -13,7 +13,7 @@ import { rs, qty, num, timeOf } from "../lib/format";
 export default function Receive() {
   const { shop } = useApp();
   const toast = useToast();
-  const cat = useAsync(() => pos.catalog(shop.branch_id), [shop.branch_id]);
+  const cat = useAsync(() => pos.catalogFast(shop.branch_id), [shop.branch_id]);
   const sups = useAsync(() => pos.suppliers(shop.branch_id), [shop.branch_id]);
   const tr = useAsync(() => pos.transfersFor(shop.branch_id), [shop.branch_id]);
   const incoming = (tr.data || []).filter((t) => Number(t.to_branch) === Number(shop.branch_id) && t.status === "sent");
