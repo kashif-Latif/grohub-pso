@@ -91,7 +91,6 @@ export const NAV_GROUPS = [
       { key: "receipt", label: "Receipt designer", icon: "print", to: "/till/receipt-designer", right: "receipt.update" },
       { key: "items-update", label: "Update items information", icon: "edit", to: "/till/items-update", right: "items.bulk_update" },
       { key: "customer-loader", label: "Customer loader", icon: "user", to: "/till/customer-loader", right: "customers.import" },
-      { key: "sync", label: "Sync data", icon: "refresh", to: "/till/sync" },
       { key: "maintenance", label: "System maintenance", icon: "check", to: "/till/maintenance", right: "maintenance.view" },
       { key: "item-delete", label: "Item deletion utility", icon: "trash", to: "/till/item-deletion", right: "items.delete" },
     ],

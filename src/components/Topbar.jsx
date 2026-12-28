@@ -71,11 +71,6 @@ export default function Topbar({ onMenu, email, name, role, shopName, onSignOut,
         {online ? t("Online") : t("No internet")}
       </span>
       {!online && <span className="h-2 w-2 rounded-full bg-danger sm:hidden" role="status" aria-label="No internet" />}
-      {pending > 0 && (
-        <span className="pill gap-1.5 bg-signal-soft text-signal" role="status" title="Offline bills waiting to sync">
-          <Icon name="clock" className="h-3.5 w-3.5" /> {pending} <span className="hidden sm:inline">{t("to sync")}</span>
-        </span>
-      )}
 
       <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
         <select
@@ -91,7 +86,12 @@ export default function Topbar({ onMenu, email, name, role, shopName, onSignOut,
           <Icon name="chat" className="h-4 w-4" /> {t("Share feedback")}
         </button>
         <IconButton icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? t("Light mode") : t("Dark mode")} onClick={() => setTheme(theme === "dark" ? "light" : "dark")} />
-        <span className="hidden sm:block"><IconButton icon="refresh" label={t("Sync")} onClick={sync} spin={syncing} /></span>
+        <button type="button" onClick={sync} disabled={syncing} title="Send offline bills and reload items, prices, stock, settings and rights"
+          className="focus-ring flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-b from-signal-bright to-signal px-3 text-sm font-bold text-snow shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)] hover:brightness-105 disabled:opacity-80">
+          <Icon name="refresh" className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+          <span className="hidden sm:inline">{syncing ? t("Syncing…") : t("Sync")}</span>
+          {pending > 0 && <span className="rounded-full bg-snow px-1.5 text-xs font-extrabold text-signal">{pending}</span>}
+        </button>
         {canSettings && <span className="hidden sm:block"><IconButton icon="gear" label={t("Settings")} onClick={() => navigate("/till/config")} /></span>}
 
         <Menu label={t("Notifications")} button={<>
@@ -120,7 +120,6 @@ export default function Topbar({ onMenu, email, name, role, shopName, onSignOut,
             <Link to="/till/settings" className="flex items-center gap-2.5 rounded-control px-2 py-2 text-sm text-ink hover:bg-paper"><Icon name="user" className="h-4 w-4" /> {t("Profile settings")}</Link>
             {canPassword && <Link to="/till/security/password" className="flex items-center gap-2.5 rounded-control px-2 py-2 text-sm text-ink hover:bg-paper"><Icon name="lock" className="h-4 w-4" /> {t("Change password")}</Link>}
             <button type="button" data-close onClick={onFeedback} className="flex w-full items-center gap-2.5 rounded-control px-2 py-2 text-sm text-ink hover:bg-paper lg:hidden"><Icon name="chat" className="h-4 w-4" /> {t("Share feedback")}</button>
-            <button type="button" data-close onClick={sync} className="flex w-full items-center gap-2.5 rounded-control px-2 py-2 text-sm text-ink hover:bg-paper sm:hidden"><Icon name="refresh" className="h-4 w-4" /> {t("Sync")}</button>
             <div className="flex items-center gap-2.5 px-2 py-2 text-sm text-ink md:hidden">
               <Icon name="globe" className="h-4 w-4" />
               <select value={lang} onChange={(e) => setLang(e.target.value)} className="field h-9 text-sm" aria-label={t("Language")}>

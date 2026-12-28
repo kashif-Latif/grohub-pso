@@ -50,6 +50,15 @@ export default function Sale() {
     }
   }, [shop.branch_id]);
   useEffect(() => { loadCatalog(); }, [loadCatalog]);
+  useEffect(() => {
+    const onSynced = (e) => {
+      const d = e.detail || {};
+      if (Number(d.branchId) === Number(shop.branch_id) && Array.isArray(d.items)) { setProducts(d.items); setCatState("ready"); }
+      else loadCatalog();
+    };
+    window.addEventListener("grohub-synced", onSynced);
+    return () => window.removeEventListener("grohub-synced", onSynced);
+  }, [loadCatalog, shop.branch_id]);
 
   const byBarcode = useMemo(() => {
     const m = new Map();

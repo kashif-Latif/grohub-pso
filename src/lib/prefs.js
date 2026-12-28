@@ -97,6 +97,7 @@ const UR = {
   "Dark mode": "ڈارک موڈ",
   "Light mode": "لائٹ موڈ",
   Sync: "سنک",
+  "Syncing…": "سنک ہو رہا ہے…",
   "to sync": "سنک باقی",
   "Viewing shop": "دکان",
   Save: "محفوظ کریں",

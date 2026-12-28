@@ -43,7 +43,6 @@ const Loyalty = lazy(() => import("./pages/config/Loyalty"));
 const ReceiptDesigner = lazy(() => import("./pages/utilities/ReceiptDesigner"));
 const ItemsUpdate = lazy(() => import("./pages/utilities/ItemsUpdate"));
 const CustomerLoader = lazy(() => import("./pages/utilities/CustomerLoader"));
-const SyncData = lazy(() => import("./pages/utilities/SyncData"));
 const Maintenance = lazy(() => import("./pages/utilities/Maintenance"));
 const ItemDeletion = lazy(() => import("./pages/utilities/ItemDeletion"));
 // Items
@@ -103,7 +102,7 @@ export default function App() {
         <Route path="receipt-designer" element={<ReceiptDesigner />} />
         <Route path="items-update" element={<ItemsUpdate />} />
         <Route path="customer-loader" element={<CustomerLoader />} />
-        <Route path="sync" element={<SyncData />} />
+        <Route path="sync" element={<Navigate to="/till" replace />} />
         <Route path="maintenance" element={<Maintenance />} />
         <Route path="item-deletion" element={<ItemDeletion />} />
         <Route path="prices" element={<PriceChange />} />

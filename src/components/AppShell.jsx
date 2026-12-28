@@ -4,7 +4,7 @@ import { NAV_GROUPS, GUARDED, allowed } from "../config/nav";
 import { signOut } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
 import { fetchProfile } from "../lib/profile";
-import { myShops, syncSales, myAccess, configGet, templates as fetchTemplates, notifications as fetchNotes } from "../lib/pos";
+import { myShops, syncSales, myAccess, configGet, templates as fetchTemplates, notifications as fetchNotes, catalogFresh } from "../lib/pos";
 import { onPendingChange, pendingCount } from "../lib/offline";
 import { setReceiptTemplate } from "../lib/receipt";
 import { AppContext } from "../lib/appContext";
@@ -171,10 +171,30 @@ export default function AppShell({ session }) {
     navigate("/login", { replace: true });
   }
 
+  // The Sync button: sends bills held on this device, then reloads items/prices/stock, settings, rights,
+  // receipt design and notifications — everything, in one press.
   async function syncAll() {
-    await runSync(false);
-    await Promise.all([load(), loadTemplates()]);
+    if (!navigator.onLine) {
+      toast({ type: "error", text: "No internet. Bills stay saved on this device and are sent when the internet is back." });
+      return;
+    }
+    const done = [];
+    const failed = [];
+    const r = await runSync(true);
+    if (r) {
+      if (r.synced) done.push(`${r.synced} offline ${r.synced === 1 ? "bill" : "bills"} sent`);
+      if (r.failed) failed.push(`${r.failed} offline ${r.failed === 1 ? "bill needs" : "bills need"} attention`);
+    } else failed.push("offline bills not sent");
+    const [items] = await Promise.allSettled([branchId ? catalogFresh(branchId) : Promise.resolve([]), load(), loadTemplates()]);
+    if (items.status === "fulfilled") done.push(`${(items.value || []).length.toLocaleString()} items, prices and stock`);
+    else failed.push("items not reloaded");
+    done.push("settings and rights");
     loadNotes();
+    // Open screens (the till) take the fresh items without downloading them again.
+    window.dispatchEvent(new CustomEvent("grohub-synced", { detail: { branchId, items: items.status === "fulfilled" ? items.value : null } }));
+    toast(failed.length
+      ? { type: "error", text: `Synced ${done.join(", ")}. Problem: ${failed.join(", ")}.` }
+      : { type: "ok", text: `All synced: ${done.join(", ")}.` });
   }
 
   if (shops === null || (shops.length > 0 && !shop)) return <Splash label="Opening your till" />;
