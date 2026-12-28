@@ -23,6 +23,7 @@ export const NAV_GROUPS = [
       { key: "products", label: "Products", icon: "tag", to: "/till/products", need: "stock" },
       { key: "ledger", label: "Stock ledger", icon: "grid", to: "/till/ledger", need: "stock" },
       { key: "count", label: "Stock count", icon: "check", to: "/till/count" },
+      { key: "labels", label: "Barcode labels", icon: "barcode", to: "/till/labels", need: "stock" },
       { key: "po", label: "Purchase orders", icon: "receive", to: "/till/purchase-orders", need: "stock" },
       { key: "rtv", label: "Return to supplier", icon: "return", to: "/till/supplier-returns", need: "stock" },
     ],

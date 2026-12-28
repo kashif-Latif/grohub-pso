@@ -1,82 +1,257 @@
 import JsBarcode from "jsbarcode";
 
 /*
- * Barcode label printing for a Zebra GK420D (or any label printer installed via
- * its Windows driver). We render each label as HTML with a Code 128 barcode
- * (JsBarcode -> SVG) and open the browser's print dialog; the cashier picks the
- * Zebra printer. No extra client software needed beyond the printer driver.
+ * Barcode labels for a thermal label printer (Zebra GK420D / TSC, 203 dpi) printed
+ * through its Windows driver from the browser.
  *
- * Label size (width/height mm) and columns are adjustable to match the physical
- * label stock set in the Zebra driver. Code 128 is used because it encodes any
- * of the shop's barcodes (long EAN-style and short internal codes alike).
+ * Same method as Nimbus, made stricter: every label is drawn as one picture on the
+ * printer's own dot grid (203 dots per inch), so each bar of the Code 128 barcode is
+ * a whole number of dots wide. Printed at 100% scale, one picture pixel = one printer
+ * dot, which is what keeps the barcode sharp and scannable. On top of Nimbus:
+ *  - the widest bar size that still fits the label is picked per item, and an item
+ *    whose code can't fit is flagged before anything is printed;
+ *  - right / down nudges and a test page to line the print up with the label stock;
+ *  - settings are saved on the till, so the next print uses the same layout.
  */
 
-const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+export const PRESETS = [
+  // Matches Nimbus template "Customized 1" (what Fashion Collection DHA prints today).
+  { id: "nimbus", name: "Same as Nimbus — 2 across, 47 × 23 mm", pageW: 102.1, pageH: 23.6, cols: 2, labelW: 46.35, labelH: 23, left: 9.4, top: 2 },
+  { id: "2x50x25", name: "2 across — 50 × 25 mm", pageW: 104, pageH: 25, cols: 2, labelW: 50, labelH: 25, left: 2, top: 1 },
+  { id: "1x38x25", name: "Single — 38 × 25 mm", pageW: 38, pageH: 25, cols: 1, labelW: 38, labelH: 25, left: 0, top: 1 },
+  { id: "1x38x28", name: "Single — 38 × 28 mm", pageW: 38, pageH: 28, cols: 1, labelW: 38, labelH: 28, left: 0, top: 1 },
+  { id: "1x61x25", name: "Single — 61 × 25 mm", pageW: 61, pageH: 25, cols: 1, labelW: 61, labelH: 25, left: 0, top: 1 },
+  { id: "1x75x50", name: "Single — 75 × 50 mm", pageW: 75, pageH: 50, cols: 1, labelW: 75, labelH: 50, left: 0, top: 2 },
+  { id: "3x25x25", name: "3 across — 25 × 25 mm", pageW: 81, pageH: 25, cols: 3, labelW: 25, labelH: 25, left: 1.5, top: 1 },
+  { id: "3x28x19", name: "3 across — 28 × 19 mm", pageW: 90, pageH: 19, cols: 3, labelW: 28, labelH: 19, left: 1.5, top: 1 },
+];
 
-function barcodeSVG(code, heightPx) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+export const DEFAULTS = {
+  preset: "nimbus",
+  ...PRESETS[0],
+  dpi: 203,
+  company: "Fashion collection",
+  show: { company: true, code: true, price: true, colorSize: true, name: true },
+  currency: "", // Nimbus prints the price with no "Rs"
+  barMm: 8.4, // bar height (Nimbus: 67 dots ≈ 8.4 mm)
+  nudgeX: 0, // mm, + moves the print right
+  nudgeY: 0, // mm, + moves the print down
+};
+
+const KEY = "grohub-pos-labels";
+export function loadSettings() {
   try {
-    JsBarcode(svg, String(code || ""), {
-      format: "CODE128",
-      displayValue: true,
-      fontSize: 11,
-      textMargin: 0,
-      height: heightPx || 32,
-      width: 1.4,
-      margin: 2,
-    });
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    return s ? { ...DEFAULTS, ...s, show: { ...DEFAULTS.show, ...(s.show || {}) } } : { ...DEFAULTS };
   } catch {
-    return `<div style="font:9pt monospace">${esc(code)}</div>`;
+    return { ...DEFAULTS };
   }
-  return svg.outerHTML;
+}
+export function saveSettings(s) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ }
+}
+
+const dots = (mm, dpi) => Math.round((mm / 25.4) * dpi);
+
+/** Code 128 bars at a whole-dot module width, or null if it can't be encoded. */
+function barcodeCanvas(code, module, heightDots) {
+  const c = document.createElement("canvas");
+  try {
+    JsBarcode(c, String(code), { format: "CODE128", width: module, height: heightDots, margin: 0, displayValue: false, background: "#ffffff", lineColor: "#000000" });
+    return c;
+  } catch {
+    return null;
+  }
+}
+
+/** Will this code fit the label, and at which bar size? -> { ok, module, widthMm, reason } */
+export function checkFit(code, s) {
+  const dpi = s.dpi || 203;
+  const maxW = dots(s.labelW, dpi) - dots(2, dpi); // 1 mm quiet room each side
+  if (!code || !String(code).trim()) return { ok: false, reason: "No barcode" };
+  for (const m of [3, 2, 1]) {
+    const c = barcodeCanvas(code, m, 4);
+    if (!c) return { ok: false, reason: "Can't make a barcode from this code" };
+    if (c.width <= maxW) return { ok: true, module: m, widthMm: +(c.width / dpi * 25.4).toFixed(1) };
+  }
+  const c1 = barcodeCanvas(code, 1, 4);
+  return { ok: false, reason: `Code too long for a ${s.labelW} mm label (${(c1.width / dpi * 25.4).toFixed(0)} mm)` };
+}
+
+function fitText(ctx, text, maxW, sizeDots, weight) {
+  let size = sizeDots;
+  do {
+    ctx.font = `${weight} ${size}px Arial, Helvetica, sans-serif`;
+    if (ctx.measureText(text).width <= maxW) return size;
+    size -= 1;
+  } while (size > 10);
+  return size;
+}
+function clip(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+  return t + "…";
 }
 
 /**
- * items: [{ barcode, name, price, qty }]
- * opts:  { widthMm, heightMm, columns, shopName, showName, showPrice }
+ * One label as a canvas on the printer's dot grid.
+ * item: { b (barcode), n (name), p (price), s (size), c (colour) }
  */
-export function printLabels(items, opts = {}) {
-  const w = Number(opts.widthMm) || 38;
-  const h = Number(opts.heightMm) || 25;
-  const cols = Math.max(1, Number(opts.columns) || 1);
-  const showName = opts.showName !== false;
-  const showPrice = opts.showPrice !== false;
-  const shopName = opts.shopName || "";
-  const bcH = Math.max(18, Math.round((h - 8) * 2.6)); // barcode height scales with label
+export function drawLabel(item, s) {
+  const dpi = s.dpi || 203;
+  const W = dots(s.labelW, dpi);
+  const H = dots(s.labelH, dpi);
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#000";
+  ctx.textBaseline = "top";
+  const pad = dots(1, dpi);
+  const inner = W - pad * 2;
+  const pt = (p) => Math.round((p / 72) * dpi); // font points -> dots
+  // Small labels get smaller text so everything still fits.
+  const k = Math.min(1, s.labelH / 23, s.labelW / 46);
+  let y = 0;
 
-  const cells = [];
-  for (const it of items) {
-    const svg = barcodeSVG(it.barcode || it.name, bcH);
-    const body = `<div class="lbl">
-      ${shopName ? `<div class="sh">${esc(shopName)}</div>` : ""}
-      ${showName ? `<div class="nm">${esc(it.name)}</div>` : ""}
-      ${showPrice ? `<div class="pr">Rs ${Number(it.price || 0).toLocaleString("en-PK")}</div>` : ""}
-      <div class="bc">${svg}</div>
-    </div>`;
-    const n = Math.max(1, Number(it.qty) || 1);
-    for (let i = 0; i < n; i++) cells.push(body);
+  if (s.show.company && s.company) {
+    const size = fitText(ctx, s.company, inner, Math.round(pt(9) * k), "bold");
+    ctx.font = `bold ${size}px Arial, Helvetica, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(clip(ctx, s.company, inner), W / 2, y);
+    y += size + Math.round(dots(0.6, dpi) * k);
   }
 
-  const pageW = w * cols;
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title>
-  <style>
-    @page { size: ${pageW}mm ${h}mm; margin: 0; }
-    * { box-sizing: border-box; }
-    html,body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
-    .sheet { width: ${pageW}mm; }
-    .lbl { display: inline-block; vertical-align: top; width: ${w}mm; height: ${h}mm;
-           padding: 1mm 1.5mm; overflow: hidden; text-align: center; page-break-inside: avoid; }
-    .sh { font-size: 6.5pt; font-weight: 700; line-height: 1.1; }
-    .nm { font-size: 7pt; line-height: 1.05; max-height: 2.2em; overflow: hidden; }
-    .pr { font-size: 9.5pt; font-weight: 800; margin: 0.3mm 0; }
-    .bc { line-height: 0; }
-    .bc svg { max-width: 100%; height: auto; }
-  </style></head><body>
-  <div class="sheet">${cells.join("")}</div>
-  <script>window.onload=function(){window.print();setTimeout(function(){window.close()},500)}</script>
-  </body></html>`;
+  if (s.show.code || s.show.price) {
+    const size = Math.round(pt(8) * k);
+    const price = s.show.price && item.p != null ? `${s.currency ? s.currency + " " : ""}${Number(item.p).toLocaleString("en-PK")}` : "";
+    ctx.font = `bold ${size}px Arial, Helvetica, sans-serif`;
+    const pw = price ? ctx.measureText(price).width : 0;
+    if (s.show.code) {
+      ctx.font = `${size}px Arial, Helvetica, sans-serif`;
+      ctx.textAlign = price ? "left" : "center";
+      const codeMax = price ? inner - pw - dots(1.5, dpi) : inner;
+      ctx.fillText(clip(ctx, String(item.b || ""), codeMax), price ? pad : W / 2, y);
+    }
+    if (price) {
+      ctx.font = `bold ${size}px Arial, Helvetica, sans-serif`;
+      ctx.textAlign = s.show.code ? "right" : "center";
+      ctx.fillText(price, s.show.code ? W - pad : W / 2, y);
+    }
+    y += size + Math.round(dots(0.5, dpi) * k);
+  }
 
-  const win = window.open("", "_blank", "width=460,height=680");
-  if (win) { win.document.write(doc); win.document.close(); }
-  else alert("Allow pop-ups to print labels.");
+  // Bottom block: colour / size line and the item name, measured first so the bars use the rest.
+  const nameSize = Math.round(pt(8.5) * k);
+  const csSize = Math.round(pt(7.5) * k);
+  const cs = s.show.colorSize ? [item.c, item.s].filter(Boolean) : [];
+  const bottom = (s.show.name && item.n ? nameSize + 2 : 0) + (cs.length ? csSize + 2 : 0);
+
+  const fit = checkFit(item.b, s);
+  const barH = Math.max(dots(4, dpi), Math.min(dots(s.barMm || 8.4, dpi), H - y - bottom - dots(1, dpi)));
+  if (fit.ok) {
+    const bc = barcodeCanvas(item.b, fit.module, barH);
+    ctx.drawImage(bc, Math.round((W - bc.width) / 2), y); // whole-dot position, no scaling
+  } else {
+    ctx.font = `bold ${pt(7)}px Arial, Helvetica, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText("CODE DOES NOT FIT", W / 2, y + barH / 2 - pt(4));
+  }
+  y += barH + Math.round(dots(0.6, dpi) * k);
+
+  if (cs.length) {
+    ctx.font = `bold ${csSize}px Arial, Helvetica, sans-serif`;
+    if (cs.length === 2) {
+      ctx.textAlign = "left";
+      ctx.fillText(clip(ctx, String(cs[0]), inner / 2 - pad), pad, y);
+      ctx.textAlign = "right";
+      ctx.fillText(clip(ctx, String(cs[1]), inner / 2 - pad), W - pad, y);
+    } else {
+      ctx.textAlign = "center";
+      ctx.fillText(clip(ctx, String(cs[0]), inner), W / 2, y);
+    }
+    y += csSize + 2;
+  }
+  if (s.show.name && item.n) {
+    ctx.font = `${nameSize}px Arial, Helvetica, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(clip(ctx, String(item.n), inner), W / 2, y);
+  }
+  return cv;
+}
+
+/** A frame with corner marks and a ruler, to line up print and labels. */
+function drawTest(s) {
+  const dpi = s.dpi || 203;
+  const W = dots(s.labelW, dpi), H = dots(s.labelH, dpi);
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, W - 2, H - 2);
+  ctx.fillStyle = "#000";
+  for (let mm = 0; mm <= s.labelW; mm += 1) {
+    const x = dots(mm, dpi);
+    ctx.fillRect(x, 0, 1, mm % 5 === 0 ? dots(2, dpi) : dots(1, dpi));
+  }
+  ctx.font = `bold ${Math.round((8 / 72) * dpi)}px Arial`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(`${s.labelW} × ${s.labelH} mm`, W / 2, H / 2 - dots(2.5, dpi));
+  ctx.font = `${Math.round((7 / 72) * dpi)}px Arial`;
+  ctx.fillText("Box should sit inside the label", W / 2, H / 2 + dots(2, dpi));
+  return cv;
+}
+
+/**
+ * Print labels: items [{ b, n, p, s, c, qty }]. One printer page per row of labels,
+ * exactly like Nimbus, so the printer's page size stays what it already is.
+ * Returns { printed, skipped: [items that don't fit] }.
+ */
+export function printLabels(items, s, { test = false } = {}) {
+  const cells = [];
+  const skipped = [];
+  if (test) {
+    for (let i = 0; i < s.cols; i++) cells.push(drawTest(s).toDataURL("image/png"));
+  } else {
+    const cache = new Map();
+    for (const it of items) {
+      if (!checkFit(it.b, s).ok) { skipped.push(it); continue; }
+      const key = `${it.b}|${it.n}|${it.p}|${it.s}|${it.c}`;
+      if (!cache.has(key)) cache.set(key, drawLabel(it, s).toDataURL("image/png"));
+      for (let i = 0; i < Math.max(1, Number(it.qty) || 1); i++) cells.push(cache.get(key));
+    }
+  }
+  if (!cells.length) return { printed: 0, skipped };
+
+  const rows = [];
+  for (let i = 0; i < cells.length; i += s.cols) rows.push(cells.slice(i, i + s.cols));
+  const left = (Number(s.left) || 0) + (Number(s.nudgeX) || 0);
+  const top = (Number(s.top) || 0) + (Number(s.nudgeY) || 0);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Barcode labels</title>
+<style>
+  @page { size: ${s.pageW}mm ${s.pageH}mm; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: ${s.pageW}mm; background: #fff; }
+  .row { width: ${s.pageW}mm; height: ${s.pageH}mm; overflow: hidden; position: relative; break-after: page; page-break-after: always; }
+  .row:last-child { break-after: auto; page-break-after: auto; }
+  .cells { position: absolute; left: ${left}mm; top: ${top}mm; display: flex; }
+  img { width: ${s.labelW}mm; height: ${s.labelH}mm; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+</style></head><body>
+${rows.map((r) => `<div class="row"><div class="cells">${r.map((src) => `<img src="${src}" alt="">`).join("")}</div></div>`).join("\n")}
+<script>
+  var imgs = document.images, left = imgs.length;
+  function go(){ setTimeout(function(){ window.focus(); window.print(); }, 150); }
+  if (!left) go(); else for (var i = 0; i < imgs.length; i++) { if (imgs[i].complete) { if (!--left) go(); } else imgs[i].onload = function(){ if (!--left) go(); }; }
+  window.onafterprint = function(){ setTimeout(function(){ window.close(); }, 300); };
+</script></body></html>`;
+  const win = window.open("", "_blank", "width=520,height=640");
+  if (!win) throw new Error("Allow pop-ups for this site to print labels");
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  return { printed: cells.length, skipped };
 }

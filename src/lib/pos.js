@@ -312,3 +312,4 @@ export async function myAccess(userId) {
   }
 }
 export const shopLoginType = (user, type) => rpc("pos_shop_login_type", { p_user: user, p_type: type });
+export const grnsRecent = (branch) => rpc("pos_grns_recent", { p_branch: branch, p_limit: 30 });

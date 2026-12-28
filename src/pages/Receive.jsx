@@ -6,6 +6,8 @@ import * as pos from "../lib/pos";
 import Icon from "../components/Icon";
 import LineBuilder from "../components/LineBuilder";
 import SupplierSelect from "../components/SupplierSelect";
+import { queueLabels } from "../lib/labelQueue";
+import { useNavigate } from "react-router-dom";
 import { Card, PageHead, Empty, ErrorNote, Pill } from "../components/ui";
 import { Spinner, Skeleton } from "../components/Loader";
 import { rs, qty, num, timeOf } from "../lib/format";
@@ -27,6 +29,8 @@ export default function Receive() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [receiving, setReceiving] = useState(null);
+  const [lastGrn, setLastGrn] = useState(null); // just posted: offer its barcode labels
+  const navigate = useNavigate();
 
   async function postGrn() {
     if (lines.length === 0) return toast({ type: "error", text: "Add at least one item" });
@@ -44,6 +48,7 @@ export default function Receive() {
         lines: lines.map((l) => ({ product_id: l.id, qty: l.qty, cost_price: l.cost === "" ? undefined : num(l.cost), retail_price: l.retail === "" ? undefined : num(l.retail) })),
       });
       toast({ type: "ok", text: `${r.grn_no} · ${qty(r.total_qty)} pieces in${r.supplier ? ` · ${r.supplier} balance ${rs(r.balance)}` : ""}` });
+      setLastGrn({ no: r.grn_no, lines: lines.map((l) => ({ id: l.id, b: l.b, n: l.n, p: l.retail === "" || l.retail == null ? l.p : num(l.retail), qty: l.qty })) });
       setLines([]);
       setSupplier("");
       setSup(null);
@@ -75,6 +80,14 @@ export default function Receive() {
   return (
     <>
       <PageHead title="Receive stock" subtitle={shop.name} />
+      {lastGrn && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-line bg-white/90 px-4 py-3">
+          <Icon name="barcode" className="h-5 w-5 text-signal" />
+          <span className="min-w-0 flex-1 text-sm text-ink"><b>{lastGrn.no}</b> posted · {lastGrn.lines.reduce((t, l) => t + Number(l.qty || 0), 0)} pieces. Print a barcode label for each piece?</span>
+          <button onClick={() => { queueLabels(lastGrn.lines); navigate("/till/labels"); }} className="btn-primary focus-ring h-10 px-4 text-sm">Print labels</button>
+          <button onClick={() => setLastGrn(null)} className="btn-quiet focus-ring h-10 px-3 text-sm">Not now</button>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
