@@ -281,8 +281,12 @@ export const supplierReturns = (branch) => rpc("pos_supplier_returns_list", { p_
 /* ---- paged lists (server does the searching, the page only holds what is shown) ---- */
 export const stockPage = (branch, q, filter, offset, limit) =>
   rpc("pos_stock_page", { p_branch: branch, p_q: q || null, p_filter: filter || "all", p_offset: offset, p_limit: limit });
-export const productsPage = (catalog, q, filter, offset, limit) =>
-  rpc("pos_products_page", { p_catalog: catalog, p_q: q || null, p_filter: filter || "all", p_offset: offset, p_limit: limit });
+/** Products list. `q` is the old single search; { name, barcode, price } are the three search boxes (all must match). */
+export const productsPage = (catalog, q, filter, offset, limit, { name, barcode, price } = {}) =>
+  rpc("pos_products_page", {
+    p_catalog: catalog, p_q: q || null, p_filter: filter || "all", p_offset: offset, p_limit: limit,
+    p_name: name?.trim() || null, p_barcode: barcode?.trim() || null, p_price: price?.trim() || null,
+  });
 export const ledgerPage = (branch, { q, kind, from, to } = {}, offset = 0, limit = 100) =>
   rpc("pos_ledger_page", { p_branch: branch, p_q: q || null, p_kind: kind || null, p_from: from || null, p_to: to || null, p_offset: offset, p_limit: limit });
 export const salesPage = (branch, { from, to, q, kind, pay } = {}, offset = 0, limit = 100) =>

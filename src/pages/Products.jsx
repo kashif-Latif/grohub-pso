@@ -20,13 +20,16 @@ export default function Products() {
   const { shop, has } = useApp();
   const navigate = useNavigate();
   const toast = useToast();
-  const [query, setQuery] = useState("");
-  const dq = useDebounced(query);
+  // Three search boxes, like the F1 grid on the till: every filled box must match.
+  const [find, setFind] = useState({ name: "", barcode: "", price: "" });
+  const dfind = useDebounced(find);
+  const setF = (k) => (e) => setFind((f) => ({ ...f, [k]: k === "price" ? e.target.value.replace(/[^0-9.<>=\-\s]/g, "") : e.target.value }));
+  const searching = !!(find.name || find.barcode || find.price);
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState({ offset: 0, limit: 100 });
-  useEffect(() => setPage((p) => ({ ...p, offset: 0 })), [dq, filter, shop.catalog]);
+  useEffect(() => setPage((p) => ({ ...p, offset: 0 })), [dfind, filter, shop.catalog]);
   // Only one page is loaded; the server searches all products.
-  const q = useAsync(() => pos.productsPage(shop.catalog, dq, filter, page.offset, page.limit), [shop.catalog, dq, filter, page.offset, page.limit]);
+  const q = useAsync(() => pos.productsPage(shop.catalog, null, filter, page.offset, page.limit, dfind), [shop.catalog, dfind, filter, page.offset, page.limit]);
   const items = q.data?.rows || [];
   const [exporting, setExporting] = useState(false);
   const [form, setForm] = useState(null);
@@ -42,7 +45,7 @@ export default function Products() {
     try {
       const all = [];
       for (let off = 0; ; off += 5000) {
-        const r = await pos.productsPage(shop.catalog, dq, filter, off, 5000);
+        const r = await pos.productsPage(shop.catalog, null, filter, off, 5000, dfind);
         all.push(...r.rows);
         if (all.length >= r.total || !r.rows.length) break;
       }
@@ -190,17 +193,34 @@ export default function Products() {
         </div>
       </PageHead>
 
-      <div className="relative mb-3">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist">
-          <Icon name="search" className="h-4 w-4" />
-        </span>
-        <input className="field pl-10" placeholder="Search name, barcode or FBR code (type “check” for codes to review)" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]">
+        <label className="relative block">
+          <span className="sr-only">Search by name</span>
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist"><Icon name="search" className="h-4 w-4" /></span>
+          <input className="field pl-10" placeholder="Name (any words, any order)" value={find.name} onChange={setF("name")} autoFocus />
+        </label>
+        <label className="relative block">
+          <span className="sr-only">Search by barcode</span>
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist"><Icon name="barcode" className="h-4 w-4" /></span>
+          <input className="field pl-10 tnum" inputMode="text" placeholder="Barcode (scan or type)" value={find.barcode} onChange={setF("barcode")} />
+        </label>
+        <label className="relative block">
+          <span className="sr-only">Search by price</span>
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-mist">Rs</span>
+          <input className="field pl-10 tnum" inputMode="decimal" placeholder="Price, e.g. 450 or 400-500" value={find.price} onChange={setF("price")} />
+        </label>
+        {searching && (
+          <button onClick={() => setFind({ name: "", barcode: "", price: "" })} className="btn-quiet focus-ring h-11 px-3" aria-label="Clear search">
+            <Icon name="close" className="h-4 w-4" /> <span className="sm:hidden">Clear search</span>
+          </button>
+        )}
       </div>
+      <p className="-mt-1 mb-3 text-xs text-mist">Every box you fill must match. Price takes 450, 400-500, &gt;500 or &lt;200. Type “check” in Name for FBR codes to review.</p>
 
       {q.data && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           <Pill tone="signal">{Number(q.data.all).toLocaleString("en-PK")} products in {shop.catalog}</Pill>
-          {dq && <Pill tone="plain">{Number(q.data.total).toLocaleString("en-PK")} match “{dq}”</Pill>}
+          {searching && <Pill tone="plain">{Number(q.data.total).toLocaleString("en-PK")} match {[dfind.name && `name “${dfind.name}”`, dfind.barcode && `barcode “${dfind.barcode}”`, dfind.price && `price ${dfind.price}`].filter(Boolean).join(" + ")}</Pill>}
           <div className="ml-auto inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
             {[["all", "All"], ["active", "Active"], ["hidden", "Hidden"]].map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} className={`h-8 rounded-[8px] px-3 text-sm font-semibold ${filter === k ? "bg-white text-ink shadow-card" : "text-mist"}`}>{l}</button>
@@ -219,7 +239,7 @@ export default function Products() {
             <Pager total={Number(q.data.total)} offset={page.offset} limit={page.limit} busy={q.loading} onChange={(offset, limit) => setPage({ offset, limit })} />
           </div>
           {shown.length === 0 ? (
-            <Empty icon="tag" title="No products" hint={dq ? "Nothing matches the search." : "Add the first product for this shop list."} />
+            <Empty icon="tag" title="No products" hint={searching ? "Nothing matches the search. Clear a box to widen it." : "Add the first product for this shop list."} />
           ) : (
           <div className="max-h-[65vh] overflow-auto">
             <table className="w-full text-sm">
