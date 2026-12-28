@@ -26,7 +26,13 @@ const DISCOUNT_REASONS = ["Round off", "Regular customer", "Small fault", "Sale 
 const RETURN_REASONS = ["Size change", "Faulty", "Colour change", "Other"];
 
 export default function Sale() {
-  const { shop } = useApp();
+  const { shop, has, config } = useApp();
+  // System configuration (Sale tab) and this login's sale rights.
+  const sc = config?.sale || {};
+  const canDisc = has("sale.discount");
+  const canCredit = has("sale.credit");
+  const canReturn = has("sale.return");
+  const spOn = sc.salesperson_enabled !== false;
   const toast = useToast();
   // Cache-first catalog: open instantly from the saved copy, refresh in background.
   const [products, setProducts] = useState([]);
@@ -251,6 +257,12 @@ export default function Sale() {
     const credit = total > 0 && (method === "credit" || (method === "split" && num(split.credit) > 0));
     if (credit && !customer.trim()) return fail("Credit needs the customer — pick one or type the name and phone");
     if (credit && !custObj && !phone.trim()) return fail("New credit customer: enter the phone number too");
+    if (hasReturn && !canReturn) return fail("Your group can't do returns or exchanges");
+    if (disc + itemOff > 0 && !canDisc) return fail("Your group can't give discounts");
+    if (credit && !canCredit) return fail("Your group can't sell on credit");
+    if (hasReturn && sc.receipt_required_on_return === "mandatory" && !original) return fail("Returns need a bill that is in the POS. Enter its number.");
+    if (spOn && sc.salesperson_mandatory && people.length && !spId) return fail("Choose the salesperson");
+    if (sc.save_confirmation && !window.confirm(total < 0 ? `Give back ${rs(-total)} and save?` : `Save this bill for ${rs(total)}?`)) return;
 
     let pay = {};
     if (total > 0) pay = method === "split" ? { cash: num(split.cash), card: num(split.card), jazzcash: num(split.jazzcash), credit: num(split.credit) } : { [method]: total };
@@ -289,6 +301,7 @@ export default function Sale() {
       }
       toast({ type: "ok", text: `${r.exchange ? "Exchange" : r.kind === "return" ? "Return" : "Sale"} saved · ${r.invoice_no}` });
       resetCart();
+      if (sc.clear_salesperson) chooseSp("");
       loadCatalog();
     } catch (e) {
       toast({ type: "error", text: e.message });
@@ -385,9 +398,9 @@ export default function Sale() {
           <Card className="flex flex-col overflow-hidden !p-0 lg:h-[calc(100vh-184px)] lg:min-h-[440px]">
             <LiveBill shop={shop} cart={cart} last={last} amountOf={amountOf} gross={gross} disc={disc} refund={refund} total={total}
               adjust={discount} onAdjust={(v) => setDiscount(num(v) > 0 ? v : "")} onRound={round} onDiscount={setLineDiscount}
-              onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} />
+              onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} canDiscount={canDisc} canReturn={canReturn} />
             <div className="p-4 pt-3 [@media(max-height:760px)]:lg:pb-3 [@media(max-height:760px)]:lg:pt-1.5">
-              <button onClick={submit} disabled={busy || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-white hover:brightness-110" : "btn-primary"}`}>
+              <button onClick={submit} disabled={busy || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-snow hover:brightness-110" : "btn-primary"}`}>
                 {busy ? "Saving…" : total < 0 && toAccount ? `Refund ${rs(-total)} to account` : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
               </button>
             </div>
@@ -404,7 +417,7 @@ export default function Sale() {
               <input id="ref-bill" className="field" placeholder="As printed, e.g. 000123" value={refInvoice} onChange={(e) => { setRefInvoice(e.target.value); setOldBill(false); }} />
               {found === "loading" && <p className="mt-1 text-sm text-mist">Finding the bill…</p>}
               {original && <p className="mt-1 text-sm font-semibold text-ok">Bill found: {longDate(original.sale_date)}, {rs(original.net)}</p>}
-              {found === "missing" && (
+              {found === "missing" && sc.receipt_required_on_return !== "mandatory" && (
                 <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-ink">
                   <input type="checkbox" className="h-5 w-5" checked={oldBill} onChange={(e) => setOldBill(e.target.checked)} />
                   Not in the POS. This is an old Nimbus bill.
@@ -415,16 +428,16 @@ export default function Sale() {
               <span className="label">Reason</span>
               <div className="flex flex-wrap gap-2">
                 {RETURN_REASONS.map((t) => (
-                  <button key={t} type="button" aria-pressed={returnReason === t} onClick={() => setReturnReason(t)} className={`h-11 rounded-control px-4 text-base font-semibold focus-ring ${returnReason === t ? "bg-danger text-white" : "border border-line bg-white text-ink hover:bg-paper"}`}>{t}</button>
+                  <button key={t} type="button" aria-pressed={returnReason === t} onClick={() => setReturnReason(t)} className={`h-11 rounded-control px-4 text-base font-semibold focus-ring ${returnReason === t ? "bg-danger text-snow" : "border border-line bg-white text-ink hover:bg-paper"}`}>{t}</button>
                 ))}
               </div>
             </div>
           </Card>
         )}
         <Card className="space-y-3">
-            {people.length > 0 && (
+            {people.length > 0 && spOn && (
               <div>
-                <label className="label" htmlFor="sp">Salesperson</label>
+                <label className="label" htmlFor="sp">Salesperson{sc.salesperson_mandatory ? " (required)" : ""}</label>
                 <select id="sp" className="field" value={spId} onChange={(e) => { chooseSp(e.target.value); focusScan(); }}>
                   <option value="">— Not selected —</option>
                   {people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -464,7 +477,7 @@ export default function Sale() {
                 <label className="label" htmlFor="disc-reason">Reason for discount</label>
                 <div className="mb-2 flex flex-wrap gap-2">
                   {DISCOUNT_REASONS.map((t) => (
-                    <button key={t} type="button" aria-pressed={reason === t} onClick={() => { setReason(t); focusScan(); }} className={`h-10 rounded-control px-3 text-sm font-semibold focus-ring ${reason === t ? "bg-signal text-white" : "border border-line bg-white text-ink hover:bg-paper"}`}>{t}</button>
+                    <button key={t} type="button" aria-pressed={reason === t} onClick={() => { setReason(t); focusScan(); }} className={`h-10 rounded-control px-3 text-sm font-semibold focus-ring ${reason === t ? "bg-signal text-snow" : "border border-line bg-white text-ink hover:bg-paper"}`}>{t}</button>
                   ))}
                 </div>
                 <input id="disc-reason" className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Required" />
@@ -484,8 +497,8 @@ export default function Sale() {
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
-                  {PAY_METHODS.map((m) => (
-                    <button key={m.key} onClick={() => { setMethod(m.key); focusScan(); }} className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${method === m.key ? "bg-signal text-white shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"}`}>{m.label}</button>
+                  {PAY_METHODS.filter((m) => canCredit || m.key !== "credit").map((m) => (
+                    <button key={m.key} onClick={() => { setMethod(m.key); focusScan(); }} className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${method === m.key ? "bg-signal text-snow shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"}`}>{m.label}</button>
                   ))}
                 </div>
                 {method === "cash" && (
@@ -497,7 +510,7 @@ export default function Sale() {
                 )}
                 {method === "split" && (
                   <div className="grid grid-cols-2 gap-2">
-                    {["cash", "card", "jazzcash", "credit"].map((k) => (
+                    {["cash", "card", "jazzcash", ...(canCredit ? ["credit"] : [])].map((k) => (
                       <div key={k}>
                         <label className="label capitalize">{k}</label>
                         <input className="field" inputMode="numeric" value={split[k]} onChange={(e) => setSplit((s) => ({ ...s, [k]: e.target.value }))} placeholder="0" />

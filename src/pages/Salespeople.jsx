@@ -12,7 +12,8 @@ const monthStart = () => today().slice(0, 8) + "01";
 
 /** Salespeople for this shop, and how much each one sold (Nimbus C-02 Salesperson Report). */
 export default function Salespeople() {
-  const { shop, isAdmin } = useApp();
+  const { shop, has } = useApp();
+  const isAdmin = has("salespeople.save");
   const toast = useToast();
   const people = useAsync(() => pos.salespeople(shop.branch_id, true), [shop.branch_id]);
   const [from, setFrom] = useState(monthStart());

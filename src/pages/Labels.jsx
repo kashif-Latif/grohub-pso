@@ -26,10 +26,29 @@ const Num = ({ label, value, onChange, step = 0.1, suffix = "mm" }) => (
  * with a fit check per item, alignment nudges and a test page.
  */
 export default function Labels() {
-  const { shop } = useApp();
+  const { shop, has, templates, reloadTemplates, config } = useApp();
   const toast = useToast();
-  const [s, setS] = useState(loadSettings);
+  // The shop's saved template (Utilities → Barcode template) is the starting point; this browser keeps its own tweaks.
+  const [s, setS] = useState(() => {
+    const local = loadSettings();
+    const shopT = templates?.label;
+    const base = shopT && !localStorage.getItem("grohub-pos-labels") ? { ...local, ...shopT, show: { ...local.show, ...(shopT.show || {}) } } : local;
+    return config?.general?.barcode_label && !shopT && !localStorage.getItem("grohub-pos-labels") ? { ...base, company: config.general.barcode_label } : base;
+  });
   useEffect(() => saveSettings(s), [s]);
+  const [savingT, setSavingT] = useState(false);
+  async function saveShopTemplate() {
+    setSavingT(true);
+    try {
+      await pos.labelTemplateSave(shop.branch_id, s);
+      toast({ type: "ok", text: `Label template saved for ${shop.name}. Every till in this shop starts from it.` });
+      reloadTemplates();
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    } finally {
+      setSavingT(false);
+    }
+  }
   const set = (k, v) => setS((x) => ({ ...x, [k]: v }));
   const setShow = (k, v) => setS((x) => ({ ...x, show: { ...x.show, [k]: v } }));
   function pickPreset(id) {
@@ -245,6 +264,8 @@ export default function Labels() {
               <Num label="Move down (− up)" value={s.nudgeY} onChange={(v) => set("nudgeY", v)} />
             </div>
             <button onClick={() => setS({ ...DEFAULTS })} className="text-xs font-semibold text-signal hover:underline">Reset to the Nimbus layout</button>
+            {templates?.label && <button onClick={() => setS({ ...DEFAULTS, ...templates.label, show: { ...DEFAULTS.show, ...(templates.label.show || {}) } })} className="ml-3 text-xs font-semibold text-signal hover:underline">Use the shop template</button>}
+            {has("labels.setup") && <button onClick={saveShopTemplate} disabled={savingT} className="ml-3 text-xs font-semibold text-signal hover:underline">{savingT ? "Saving…" : "Save as the shop template"}</button>}
           </Card>
 
           <Card className="space-y-1.5 text-xs text-mist">

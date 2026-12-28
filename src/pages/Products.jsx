@@ -17,7 +17,7 @@ import { exportXlsx, exportPdf, readSheet } from "../lib/exportFile";
 const BLANK = { name: "", department: "", size: "", color: "", cost_price: "", retail_price: "", commission: "", barcode: "", active: true, pct_code: "", pct_label: "", pct_source: "" };
 
 export default function Products() {
-  const { shop } = useApp();
+  const { shop, has } = useApp();
   const navigate = useNavigate();
   const toast = useToast();
   const [query, setQuery] = useState("");
@@ -176,17 +176,17 @@ export default function Products() {
     <>
       <PageHead title="Products" subtitle={`${shop.name} · list ${shop.catalog}`}>
         <div className="flex flex-wrap gap-2">
-          <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />
-          <button onClick={() => fileRef.current?.click()} disabled={importing} className="btn-quiet focus-ring h-10" title="Import products / barcodes from Excel or CSV">
+          {has("products.export") && <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
+          {has("products.import") && <button onClick={() => fileRef.current?.click()} disabled={importing} className="btn-quiet focus-ring h-10" title="Import products / barcodes from Excel or CSV">
             <Icon name="receive" className="h-4 w-4" /> {importing ? "Importing…" : "Import"}
-          </button>
+          </button>}
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={onImportFile} className="hidden" />
-          <button onClick={() => toLabels()} className="btn-quiet focus-ring h-10" title="Print barcode labels">
+          {has("labels.view") && <button onClick={() => toLabels()} className="btn-quiet focus-ring h-10" title="Print barcode labels">
             <Icon name="tag" className="h-4 w-4" /> Labels
-          </button>
-          <button onClick={() => setForm({ ...BLANK })} className="btn-primary focus-ring h-10">
+          </button>}
+          {has("products.save") && <button onClick={() => setForm({ ...BLANK })} className="btn-primary focus-ring h-10">
             <Icon name="plus" className="h-4 w-4" /> New product
-          </button>
+          </button>}
         </div>
       </PageHead>
 
@@ -252,12 +252,12 @@ export default function Products() {
                     <td className="px-4 py-3 text-right font-semibold tnum text-ink">{rs(p.retail_price)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-1.5">
-                        <button onClick={() => toLabels(p)} title="Print label" className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
+                        {has("labels.view") && <button onClick={() => toLabels(p)} title="Print label" className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
                           <Icon name="tag" className="inline h-3.5 w-3.5" /> Label
-                        </button>
-                        <button onClick={() => setForm({ ...p, cost_price: String(p.cost_price), retail_price: String(p.retail_price), commission: String(p.commission) })} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
+                        </button>}
+                        {has("products.update") && <button onClick={() => setForm({ ...p, cost_price: String(p.cost_price), retail_price: String(p.retail_price), commission: String(p.commission) })} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
                           <Icon name="edit" className="inline h-3.5 w-3.5" /> Edit
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

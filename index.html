@@ -21,6 +21,15 @@
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Apply the saved theme and language before the first paint, so there is no white flash.
+      try {
+        var t = localStorage.getItem("grohub-pos-theme");
+        if (t === "dark") document.documentElement.classList.add("dark");
+        var l = localStorage.getItem("grohub-pos-lang");
+        if (l) document.documentElement.lang = l;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

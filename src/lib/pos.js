@@ -313,3 +313,68 @@ export async function myAccess(userId) {
 }
 export const shopLoginType = (user, type) => rpc("pos_shop_login_type", { p_user: user, p_type: type });
 export const grnsRecent = (branch) => rpc("pos_grns_recent", { p_branch: branch, p_limit: 30 });
+
+/* ---- security: groups, rights, users, departments ---- */
+export const rightsCatalog = () => rpc("pos_rights_catalog");
+export const groupsList = () => rpc("pos_groups_list");
+export const groupSave = (p) => rpc("pos_group_save", { p });
+export const groupDelete = (id) => rpc("pos_group_delete", { p_id: id });
+export const groupRightsSave = (id, rights) => rpc("pos_group_rights_save", { p_id: id, p_rights: rights });
+export const groupDepartmentsSave = (id, depts) => rpc("pos_group_departments_save", { p_id: id, p_departments: depts });
+export const departments = () => rpc("pos_departments");
+export const storeBlocks = (branch) => rpc("pos_store_blocks", { p_branch: branch });
+export const storeBlocksSave = (branch, depts) => rpc("pos_store_blocks_save", { p_branch: branch, p_departments: depts });
+export const securityUsers = () => rpc("pos_security_users");
+export const securityUserSave = (p) => rpc("pos_security_user_save", { p });
+export const securityUserPassword = (user, password) => rpc("pos_security_user_password", { p_user: user, p_password: password });
+export const securityUserActive = (user, active) => rpc("pos_security_user_active", { p_user: user, p_active: active });
+export const changePassword = (current, next) => rpc("pos_change_password", { p_current: current, p_new: next });
+
+/* ---- feedback and notifications ---- */
+export const feedbackAdd = (kind, message, branch, page) => rpc("pos_feedback_add", { p_kind: kind, p_message: message, p_branch: branch, p_page: page });
+export const feedbackList = () => rpc("pos_feedback_list");
+export const feedbackReply = (id, status, reply) => rpc("pos_feedback_reply", { p_id: id, p_status: status, p_reply: reply });
+export const notifications = (branch) => rpc("pos_notifications", { p_branch: branch });
+
+/* ---- configuration ---- */
+const CONFIG_KEY = "grohub-pos-config:";
+/** System settings; cached so the till still follows them with no internet. */
+export async function configGet(key) {
+  try {
+    const v = await rpc("pos_config_get", { p_key: key });
+    try { localStorage.setItem(CONFIG_KEY + key, JSON.stringify(v)); } catch { /* private mode */ }
+    return v;
+  } catch (e) {
+    try { const r = localStorage.getItem(CONFIG_KEY + key); if (r) return JSON.parse(r); } catch { /* ignore */ }
+    if (isNetworkError(e)) return {};
+    throw e;
+  }
+}
+export const configSave = (key, value) => rpc("pos_config_save", { p_key: key, p_value: value });
+export const mastersList = (kind) => rpc("pos_masters_list", { p_kind: kind });
+export const masterSave = (p) => rpc("pos_master_save", { p });
+export const masterDelete = (id) => rpc("pos_master_delete", { p_id: id });
+export const storesList = () => rpc("pos_stores_list");
+export const storeSave = (p) => rpc("pos_store_save", { p });
+export const registersList = (branch = null) => rpc("pos_registers_list", { p_branch: branch });
+export const registerSave = (p) => rpc("pos_register_save", { p });
+export const employeesList = (branch = null) => rpc("pos_employees_list", { p_branch: branch });
+export const employeeSave = (p) => rpc("pos_employee_save", { p });
+
+/* ---- utilities ---- */
+export const templates = (branch) => rpc("pos_templates", { p_branch: branch });
+export const receiptTemplateSave = (branch, template, all = false) => rpc("pos_receipt_template_save", { p_branch: branch, p_template: template, p_all: all });
+export const labelTemplateSave = (branch, template) => rpc("pos_label_template_save", { p_branch: branch, p_template: template });
+export const itemsBulkUpdate = (catalog, rows) => rpc("pos_items_bulk_update", { p_catalog: catalog, p_rows: rows });
+export const customersImport = (catalog, rows) => rpc("pos_customers_import", { p_catalog: catalog, p_rows: rows });
+export const healthCheck = (branch) => rpc("pos_health_check", { p_branch: branch });
+export const healthRows = (branch, key) => rpc("pos_health_rows", { p_branch: branch, p_key: key });
+export const unusedItems = (catalog, days) => rpc("pos_unused_items", { p_catalog: catalog, p_days: days });
+export const itemsDeactivate = (ids) => rpc("pos_items_deactivate", { p_ids: ids });
+
+/* ---- items: prices and attributes ---- */
+export const priceList = (catalog, q, dept, offset = 0, limit = 100) =>
+  rpc("pos_price_list", { p_catalog: catalog, p_q: q || null, p_dept: dept || null, p_offset: offset, p_limit: limit });
+export const priceChange = (kind, rows) => rpc("pos_price_change", { p_kind: kind, p_rows: rows });
+export const priceHistory = (product) => rpc("pos_price_history", { p_product: product });
+export const attributesSave = (rows) => rpc("pos_attributes_save", { p_rows: rows });

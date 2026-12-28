@@ -31,7 +31,7 @@ function Name({ animated = false }) {
 
 export default function BrandPanel() {
   return (
-    <section className="brand-panel relative flex flex-col justify-between gap-8 overflow-hidden bg-counter px-6 py-6 text-white sm:px-10 sm:py-8 lg:min-h-full lg:px-14 lg:py-10">
+    <section className="brand-panel relative flex flex-col justify-between gap-8 overflow-hidden bg-counter px-6 py-6 text-snow sm:px-10 sm:py-8 lg:min-h-full lg:px-14 lg:py-10">
       {/* slow warm glow, like light off a shop counter */}
       <div
         className="glow pointer-events-none absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full opacity-50 blur-3xl"
@@ -59,12 +59,12 @@ export default function BrandPanel() {
           </div>
           <span className="scan-track" />
         </div>
-        <p className="rise mt-4 max-w-[38ch] text-base text-white/65 sm:text-md lg:mt-0" style={{ "--i": 9 }}>
+        <p className="rise mt-4 max-w-[38ch] text-base text-snow/65 sm:text-md lg:mt-0" style={{ "--i": 9 }}>
           Billing, stock and day closing for every TopShop and Fashion Collection counter.
         </p>
       </div>
 
-      <footer className="relative hidden items-center justify-between text-xs text-white/40 lg:flex">
+      <footer className="relative hidden items-center justify-between text-xs text-snow/40 lg:flex">
         <span>Grohub Solutions</span>
         <span>Lahore</span>
       </footer>

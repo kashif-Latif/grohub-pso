@@ -31,7 +31,7 @@ function MiniBox({ value, label, className, onCommit, onScan, onDone, ...rest })
 
 /** The bill as it builds up while the cashier scans. One line per article, in the order first scanned.
  *  A plus quantity is a sale, a minus quantity is a return. `amountOf` gives a line's signed amount. */
-export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onQty, onRemove, onScan, onDone, onClear }) {
+export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true }) {
   const lastRow = useRef(null);
   const [discFor, setDiscFor] = useState(null); // line whose discount box is open
   // Bring the article just scanned into view, also when it is an older line higher up.
@@ -64,7 +64,7 @@ export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refu
             <span className="min-w-0">
               <span className="block break-words text-base font-semibold text-ink">{l.n}</span>
               <span className="block text-xs text-mist">{l.b} · {rs(l.p)}</span>
-              {l.qty > 0 && (discFor === l.id || l.d ? (
+              {l.qty > 0 && canDiscount && (discFor === l.id || l.d ? (
                 <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-mist">
                   Less
                   <MiniBox autoFocus={discFor === l.id} label={`Discount on ${l.n}`} className="h-8 w-16 px-2 text-sm font-bold" placeholder="Rs or %" value={l.d || ""}
@@ -78,9 +78,9 @@ export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refu
               {l.qty === 0 && <span className="text-xs font-semibold text-mist">Not on the bill. Minus again to return it.</span>}
             </span>
             <span className="flex items-center justify-between">
-              <button aria-label={`One less ${l.n}`} onClick={() => { onQty(l.id, l.qty - 1); onDone(); }} className={step}><Icon name="minus" className="h-5 w-5" /></button>
+              <button aria-label={`One less ${l.n}`} disabled={!canReturn && l.qty <= 1} onClick={() => { onQty(l.id, l.qty - 1); onDone(); }} className={`${step} disabled:opacity-40`}><Icon name="minus" className="h-5 w-5" /></button>
               <MiniBox label={`Quantity of ${l.n}`} className="h-9 w-10 text-center text-md font-bold" value={l.qty} onScan={onScan} onDone={onDone}
-                onCommit={(v) => { if (v !== "" && Number.isFinite(Number(v))) onQty(l.id, Math.trunc(Number(v))); }} />
+                onCommit={(v) => { if (v !== "" && Number.isFinite(Number(v))) onQty(l.id, canReturn ? Math.trunc(Number(v)) : Math.max(1, Math.trunc(Number(v)))); }} />
               <button aria-label={`One more ${l.n}`} onClick={() => { onQty(l.id, l.qty + 1); onDone(); }} className={step}><Icon name="plus" className="h-5 w-5" /></button>
             </span>
             <span className={`text-right text-base font-bold tnum ${l.qty < 0 ? "text-danger" : l.qty ? "text-ink" : "text-mist"}`}>{rs(amountOf(l))}</span>
@@ -93,7 +93,7 @@ export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refu
         <div className="flex justify-between text-mist"><span>Items</span><span className="tnum">{sold}{back > 0 && ` sold, ${back} returned`}</span></div>
         {(disc > 0 || itemOff > 0 || (back > 0 && sold > 0)) && <div className="flex justify-between text-mist"><span>Sub-total</span><span className="tnum">{rs(gross)}</span></div>}
         {itemOff > 0 && <div className="flex justify-between text-mist"><span>Item discount</span><span className="tnum">- {rs(itemOff)}</span></div>}
-        {sold > 0 && (
+        {sold > 0 && canDiscount && (
           <div className="flex items-center justify-between gap-2 text-mist">
             <span>Bill adjustment</span>
             <span className="flex items-center gap-1.5">

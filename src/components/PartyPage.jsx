@@ -16,8 +16,10 @@ import { rs, num, longDate, timeOf } from "../lib/format";
  * it and records payments, opening balances and corrections.
  */
 export default function PartyPage({ cfg }) {
-  const { shop, isAdmin, can } = useApp();
-  const canAdd = cfg.canAdd === "all" || isAdmin || (cfg.canAdd === "stock" && !!can?.stock);
+  const { shop, has } = useApp();
+  const canAdd = has(cfg.rights.save);
+  const canPay = has(cfg.rights.pay);
+  const isAdmin = has(cfg.rights.opening); // opening balance, credit limit and corrections
   const toast = useToast();
   const [q, setQ] = useState("");
   const list = useAsync(() => cfg.list(shop.branch_id), [shop.branch_id]);
@@ -173,7 +175,7 @@ export default function PartyPage({ cfg }) {
               )}
             </div>
 
-            <Card className="space-y-2 !p-3">
+            {canPay && <Card className="space-y-2 !p-3">
               <h4 className="font-bold text-ink">{cfg.payTitle}</h4>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <input className="field" inputMode="numeric" placeholder="Amount (Rs)" value={pay.amount} onChange={(e) => setPay((p) => ({ ...p, amount: e.target.value }))} />
@@ -185,7 +187,7 @@ export default function PartyPage({ cfg }) {
               </div>
               {pay.method === "cash" && <p className="text-xs text-mist">{cfg.cashHint}</p>}
               <button onClick={recordPayment} disabled={busy} className="btn-primary focus-ring">{busy ? "Saving…" : cfg.payButton}</button>
-            </Card>
+            </Card>}
 
             <div className="max-h-[45vh] overflow-auto rounded-control border border-line">
               <table className="w-full text-sm">
@@ -211,7 +213,7 @@ export default function PartyPage({ cfg }) {
 
             {isAdmin && (
               <details className="rounded-control border border-line p-3">
-                <summary className="cursor-pointer text-sm font-semibold text-ink">Correct the balance (Head Office)</summary>
+                <summary className="cursor-pointer text-sm font-semibold text-ink">Correct the balance</summary>
                 <div className="mt-2 grid gap-2 sm:grid-cols-[140px_1fr_auto]">
                   <input className="field" inputMode="numeric" placeholder="+ or − Rs" value={adj.amount} onChange={(e) => setAdj((a) => ({ ...a, amount: e.target.value }))} />
                   <input className="field" placeholder="Reason" value={adj.note} onChange={(e) => setAdj((a) => ({ ...a, note: e.target.value }))} />

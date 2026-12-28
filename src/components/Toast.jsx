@@ -24,8 +24,8 @@ export function ToastProvider({ children }) {
           <div
             key={t.key}
             role="status"
-            className={`toast pointer-events-auto flex max-w-[92vw] items-center gap-2.5 rounded-control px-4 py-3 text-base font-medium text-white shadow-lift ${
-              t.type === "error" ? "bg-danger" : t.type === "ok" ? "bg-ok" : "bg-ink"
+            className={`toast pointer-events-auto flex max-w-[92vw] items-center gap-2.5 rounded-control px-4 py-3 text-base font-medium text-snow shadow-lift ${
+              t.type === "error" ? "bg-danger" : t.type === "ok" ? "bg-ok" : "bg-counter"
             }`}
           >
             <Icon name={t.type === "error" ? "alert" : t.type === "ok" ? "check" : "store"} className="h-[18px] w-[18px] shrink-0" />

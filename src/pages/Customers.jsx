@@ -9,6 +9,7 @@ const CFG = {
   icon: "user",
   addLabel: "New customer",
   canAdd: "all",
+  rights: { save: "customers.save", pay: "customers.receipt", opening: "customers.opening" },
   totalLabel: "Customers owe you",
   balanceLabel: "Owes the shop",
   owedTone: "text-danger",

@@ -15,7 +15,7 @@ function monthStart() {
 }
 
 function Summary({ from, to }) {
-  const { shop } = useApp();
+  const { shop, has } = useApp();
   const q = useAsync(() => pos.report(shop.branch_id, from, to), [shop.branch_id, from, to]);
   const r = q.data;
   const days = r?.days || [];
@@ -155,7 +155,7 @@ function fmt(c, v) {
 }
 
 export default function Reports() {
-  const { shop } = useApp();
+  const { shop, has } = useApp();
   const toast = useToast();
   const [code, setCode] = useState("summary");
   const [from, setFrom] = useState(monthStart());
@@ -204,7 +204,7 @@ export default function Reports() {
               <input type="date" className="field h-10 w-auto" max={today()} value={to} onChange={(e) => setTo(e.target.value)} />
             </>
           )}
-          {code !== "summary" && <ExportButtons busy={exporting || !r} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
+          {code !== "summary" && has("reports.export") && <ExportButtons busy={exporting || !r} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
         </div>
       </PageHead>
 

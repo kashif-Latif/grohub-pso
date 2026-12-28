@@ -25,9 +25,9 @@ export function Card({ className = "", children, ...rest }) {
 /** A KPI tile. tone sets the accent. */
 export function Stat({ label, value, sub, icon, tone = "ink" }) {
   const tones = {
-    ink: "bg-ink text-white",
-    signal: "bg-gradient-to-br from-signal-bright to-signal text-white",
-    ok: "bg-ok text-white",
+    ink: "bg-counter text-snow",
+    signal: "bg-gradient-to-br from-signal-bright to-signal text-snow",
+    ok: "bg-ok text-snow",
     soft: "bg-signal-soft text-signal",
     plain: "bg-paper text-mist",
   };
@@ -91,4 +91,56 @@ export function Pill({ tone = "plain", children }) {
     plain: "bg-paper text-mist",
   };
   return <span className={`pill ${t[tone]}`}>{children}</span>;
+}
+
+/** On/off switch with a label. */
+export function Toggle({ checked, onChange, label, hint, disabled }) {
+  return (
+    <label className={`flex items-start justify-between gap-3 py-2 ${disabled ? "opacity-60" : "cursor-pointer"}`}>
+      <span className="min-w-0">
+        <span className="block text-base font-medium text-ink">{label}</span>
+        {hint && <span className="block text-xs text-mist">{hint}</span>}
+      </span>
+      <span className="relative mt-0.5 shrink-0">
+        <input type="checkbox" className="peer sr-only" checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+        <span className="block h-6 w-11 rounded-full bg-line transition-colors peer-checked:bg-signal peer-focus-visible:ring-4 peer-focus-visible:ring-signal/25" />
+        <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-snow shadow transition-transform peer-checked:translate-x-5" />
+      </span>
+    </label>
+  );
+}
+
+/** Tabs across the top of a screen. */
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <div className="mb-4 flex gap-1 overflow-x-auto rounded-control border border-line bg-white p-1" role="tablist">
+      {tabs.map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
+          className={`h-9 shrink-0 rounded-lg px-3.5 text-sm font-semibold ${value === k ? "bg-signal text-snow" : "text-mist hover:bg-paper hover:text-ink"}`}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Label + control + optional hint. */
+export function Field({ label, hint, children, className = "" }) {
+  return (
+    <div className={className}>
+      <span className="label">{label}</span>
+      {children}
+      {hint && <p className="mt-1 text-xs text-mist">{hint}</p>}
+    </div>
+  );
+}
+
+/** Small table action button. */
+export function RowButton({ onClick, children, tone = "ink", disabled }) {
+  const t = { ink: "text-ink", danger: "text-danger", ok: "text-ok", signal: "text-signal" }[tone];
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className={`press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-paper disabled:opacity-50 ${t}`}>
+      {children}
+    </button>
+  );
 }

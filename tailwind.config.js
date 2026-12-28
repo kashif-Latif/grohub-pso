@@ -4,29 +4,32 @@
  */
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
-        counter: "#1A1210", // warm near-black: brand panel, logo tile
-        signal: "#D9480F", // orange: primary action and active states
-        "signal-bright": "#F97316", // lighter orange for gradients and glow
-        "signal-soft": "#FDEBDD", // tint behind active items
-        marigold: "#FFA63D", // highlights on dark
-        paper: "#F7F5F2", // page background
-        ink: "#1D1613", // main text
-        mist: "#6B625C", // secondary text
-        line: "#E8E2DB", // borders
-        ok: "#15803D", // online / ready
-        "ok-soft": "#E3F4EA",
-        danger: "#B42318",
-        // soft tile tints for the quick actions
+        // Every colour is a CSS variable (see index.css), so light and dark themes swap in one place.
+        white: "rgb(var(--c-white) / <alpha-value>)", // surfaces (cards, fields): white in light, dark in dark
+        snow: "#ffffff", // text that stays white on orange/green/dark chips in both themes
+        counter: "rgb(var(--c-counter) / <alpha-value>)",
+        signal: "rgb(var(--c-signal) / <alpha-value>)",
+        "signal-bright": "rgb(var(--c-signal-bright) / <alpha-value>)",
+        "signal-soft": "rgb(var(--c-signal-soft) / <alpha-value>)",
+        marigold: "rgb(var(--c-marigold) / <alpha-value>)",
+        paper: "rgb(var(--c-paper) / <alpha-value>)",
+        ink: "rgb(var(--c-ink) / <alpha-value>)",
+        mist: "rgb(var(--c-mist) / <alpha-value>)",
+        line: "rgb(var(--c-line) / <alpha-value>)",
+        ok: "rgb(var(--c-ok) / <alpha-value>)",
+        "ok-soft": "rgb(var(--c-ok-soft) / <alpha-value>)",
+        danger: "rgb(var(--c-danger) / <alpha-value>)",
         tint: {
-          mint: "#E3F4EC",
-          amber: "#FDF0D5",
-          sky: "#E2EEFB",
-          rose: "#FBE6EA",
-          violet: "#ECE7FB",
-          sand: "#FDE9DC",
+          mint: "rgb(var(--c-tint-mint) / <alpha-value>)",
+          amber: "rgb(var(--c-tint-amber) / <alpha-value>)",
+          sky: "rgb(var(--c-tint-sky) / <alpha-value>)",
+          rose: "rgb(var(--c-tint-rose) / <alpha-value>)",
+          violet: "rgb(var(--c-tint-violet) / <alpha-value>)",
+          sand: "rgb(var(--c-tint-sand) / <alpha-value>)",
         },
       },
       fontFamily: {

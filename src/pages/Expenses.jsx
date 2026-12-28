@@ -11,7 +11,7 @@ import { rs, num, today, timeOf } from "../lib/format";
 const COMMON = ["Rent", "Utilities", "Tea / food", "Transport", "Salary", "Repair", "Packing", "Misc"];
 
 export default function Expenses() {
-  const { shop } = useApp();
+  const { shop, has } = useApp();
   const toast = useToast();
   const [date, setDate] = useState(today());
   const q = useAsync(() => pos.expensesOfDay(shop.branch_id, date), [shop.branch_id, date]);
@@ -81,7 +81,7 @@ export default function Expenses() {
                 <label className="label">Note (optional)</label>
                 <input className="field" value={desc} onChange={(e) => setDesc(e.target.value)} />
               </div>
-              <button onClick={add} disabled={busy} className="btn-primary focus-ring w-full">
+              <button onClick={add} disabled={busy || !has("expenses.save")} className="btn-primary focus-ring w-full">
                 {busy ? "Adding…" : "Add expense"}
               </button>
             </Card>
@@ -115,7 +115,7 @@ export default function Expenses() {
                       </p>
                     </div>
                     <span className={`shrink-0 text-base font-bold tnum ${r.voided_at ? "text-mist line-through" : "text-ink"}`}>{rs(r.amount)}</span>
-                    {!r.voided_at && isToday && (
+                    {!r.voided_at && isToday && has("expenses.delete") && (
                       <button onClick={() => voidIt(r)} className="text-mist hover:text-danger">
                         <Icon name="trash" className="h-4 w-4" />
                       </button>

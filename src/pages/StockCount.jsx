@@ -26,8 +26,8 @@ const when = (ts) => (ts ? `${longDate(ts)}, ${timeOf(ts)}` : "—");
  * allowed for by the database, so the shop does not have to close.
  */
 export default function StockCount() {
-  const { shop, isAdmin: headOffice, can } = useApp();
-  const isAdmin = headOffice || !!can?.stock; // shop managers approve their own counts
+  const { shop, has } = useApp();
+  const isAdmin = has("count.approve"); // review, approve and cancel counts
   const toast = useToast();
   const cur = useAsync(() => pos.countCurrent(shop.branch_id), [shop.branch_id]);
   const hist = useAsync(() => pos.countHistory(shop.branch_id), [shop.branch_id]);

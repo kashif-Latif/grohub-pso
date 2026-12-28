@@ -35,7 +35,7 @@ const COLS = [
 const asRow = (r) => ({ ...r, time: timeOf(r.sold_at), type: r.kind === "return" ? "Return" : "Sale", gross: r.kind === "return" ? r.net : r.gross });
 
 export default function Sales() {
-  const { shop, isAdmin } = useApp();
+  const { shop, isAdmin, has } = useApp();
   const toast = useToast();
   const [tab, setTab] = useState("today");
   const [from, setFrom] = useState(monthStart());
@@ -106,7 +106,7 @@ export default function Sales() {
   return (
     <>
       <PageHead title="Shop sales" subtitle={shop.name}>
-        <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />
+        {has("sales.export") && <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
       </PageHead>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -205,8 +205,8 @@ export default function Sales() {
         title={open?.invoice_no ? `Bill ${open.invoice_no}` : "Bill"}
         footer={open?.id && (
           <div className="flex gap-2">
-            <button onClick={() => setPreview(open)} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> Reprint<span className="hidden sm:inline"> / preview</span></button>
-            {isAdmin && open.kind === "sale" && <button onClick={() => setEditing(open)} className="btn-primary focus-ring flex-1"><Icon name="edit" className="h-4 w-4" /> Edit bill</button>}
+            {has("sales.print") && <button onClick={() => setPreview(open)} className="btn-quiet focus-ring flex-1"><Icon name="print" className="h-4 w-4" /> Reprint<span className="hidden sm:inline"> / preview</span></button>}
+            {has("sales.update") && open.kind === "sale" && <button onClick={() => setEditing(open)} className="btn-primary focus-ring flex-1"><Icon name="edit" className="h-4 w-4" /> Edit bill</button>}
           </div>
         )}
       >
@@ -247,7 +247,7 @@ export default function Sales() {
                 ))}
               </div>
             )}
-            <FbrNote bill={open} busy={fbrBusy} isAdmin={isAdmin}
+            <FbrNote bill={open} busy={fbrBusy} isAdmin={has("fbr.update")}
               onSend={() => fbrAction(() => pos.sendToFbr(open))}
               onResolve={(number) => fbrAction(() => pos.resolveFbr(open.id, number))} />
           </div>

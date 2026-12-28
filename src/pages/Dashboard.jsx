@@ -16,7 +16,7 @@ function greeting() {
 function QuickTile({ a }) {
   return (
     <Link to={a.to} className={`press relative block rounded-card p-5 text-left focus-ring hover:-translate-y-0.5 hover:shadow-lift ${a.tint}`}>
-      <span className={`facet flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-card ${a.chip}`}>
+      <span className={`facet flex h-16 w-16 items-center justify-center rounded-2xl text-snow shadow-card ${a.chip}`}>
         <Icon name={a.icon} className="h-9 w-9" />
       </span>
       <span className="mt-4 block text-lg font-bold text-ink">{a.title}</span>
@@ -26,7 +26,7 @@ function QuickTile({ a }) {
 }
 
 export default function Dashboard() {
-  const { shop, isAdmin, can } = useApp();
+  const { shop, isAdmin, has } = useApp();
   const d = useAsync(() => pos.day(shop.branch_id), [shop.branch_id]);
   const ov = useAsync(() => (isAdmin ? pos.overview() : Promise.resolve(null)), [isAdmin]);
   const v = d.data || {};
@@ -40,7 +40,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-        {QUICK_ACTIONS.filter((a) => isAdmin || allowed(a, can)).map((a) => (
+        {QUICK_ACTIONS.filter((a) => allowed(a, has)).map((a) => (
           <QuickTile key={a.key} a={a} />
         ))}
       </div>

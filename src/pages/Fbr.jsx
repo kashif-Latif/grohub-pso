@@ -23,7 +23,7 @@ function Steps({ steps }) {
     <ul className="space-y-2">
       {steps.map((s) => (
         <li key={s.key} className="flex items-start gap-2.5">
-          <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${s.done ? "bg-ok text-white" : "border border-line bg-white text-mist"}`}>
+          <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${s.done ? "bg-ok text-snow" : "border border-line bg-white text-mist"}`}>
             {s.done && <Icon name="check" className="h-3.5 w-3.5" />}
           </span>
           <span className="min-w-0 text-sm">
@@ -113,7 +113,7 @@ function ShopSetup({ row, tokens, onClose, onSaved }) {
       <div className="flex gap-2">
         {MODES.map((m) => (
           <button key={m.key} onClick={() => setF((s) => ({ ...s, mode: m.key }))} aria-pressed={f.mode === m.key}
-            className={`h-11 flex-1 rounded-control text-base font-bold focus-ring ${f.mode === m.key ? "bg-signal text-white" : "border border-line bg-white text-ink hover:bg-paper"}`}>
+            className={`h-11 flex-1 rounded-control text-base font-bold focus-ring ${f.mode === m.key ? "bg-signal text-snow" : "border border-line bg-white text-ink hover:bg-paper"}`}>
             {m.label}
           </button>
         ))}

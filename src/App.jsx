@@ -25,8 +25,33 @@ const Suppliers = lazy(() => import("./pages/Suppliers"));
 const Salespeople = lazy(() => import("./pages/Salespeople"));
 const PurchaseOrders = lazy(() => import("./pages/PurchaseOrders"));
 const SupplierReturns = lazy(() => import("./pages/SupplierReturns"));
-const ShopLogins = lazy(() => import("./pages/ShopLogins"));
 const Labels = lazy(() => import("./pages/Labels"));
+// Security
+const SecurityGroups = lazy(() => import("./pages/security/SecurityGroups"));
+const GroupRights = lazy(() => import("./pages/security/GroupRights"));
+const SecurityUsers = lazy(() => import("./pages/security/SecurityUsers"));
+const Departments = lazy(() => import("./pages/security/Departments"));
+const ChangePassword = lazy(() => import("./pages/security/ChangePassword"));
+// Configuration
+const SystemConfig = lazy(() => import("./pages/config/SystemConfig"));
+const Stores = lazy(() => import("./pages/config/Stores"));
+const Lists = lazy(() => import("./pages/config/Lists"));
+const Registers = lazy(() => import("./pages/config/Registers"));
+const Employees = lazy(() => import("./pages/config/Employees"));
+const Loyalty = lazy(() => import("./pages/config/Loyalty"));
+// Utilities
+const ReceiptDesigner = lazy(() => import("./pages/utilities/ReceiptDesigner"));
+const ItemsUpdate = lazy(() => import("./pages/utilities/ItemsUpdate"));
+const CustomerLoader = lazy(() => import("./pages/utilities/CustomerLoader"));
+const SyncData = lazy(() => import("./pages/utilities/SyncData"));
+const Maintenance = lazy(() => import("./pages/utilities/Maintenance"));
+const ItemDeletion = lazy(() => import("./pages/utilities/ItemDeletion"));
+// Items
+const PriceChange = lazy(() => import("./pages/items/PriceChange"));
+const Attributes = lazy(() => import("./pages/items/Attributes"));
+// Help
+const Feedback = lazy(() => import("./pages/Feedback"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 export default function App() {
   const [session, setSession] = useState(undefined);
@@ -62,7 +87,29 @@ export default function App() {
         <Route path="salespeople" element={<Salespeople />} />
         <Route path="purchase-orders" element={<PurchaseOrders />} />
         <Route path="supplier-returns" element={<SupplierReturns />} />
-        <Route path="logins" element={<ShopLogins />} />
+        <Route path="logins" element={<Navigate to="/till/security/users" replace />} />
+        <Route path="security/groups" element={<SecurityGroups />} />
+        <Route path="security/rights" element={<GroupRights />} />
+        <Route path="security/users" element={<SecurityUsers />} />
+        <Route path="security/departments" element={<Departments mode="link" />} />
+        <Route path="security/blocked" element={<Departments mode="block" />} />
+        <Route path="security/password" element={<ChangePassword />} />
+        <Route path="config" element={<SystemConfig />} />
+        <Route path="stores" element={<Stores />} />
+        <Route path="lists/:kind" element={<Lists />} />
+        <Route path="registers" element={<Registers />} />
+        <Route path="employees" element={<Employees />} />
+        <Route path="loyalty" element={<Loyalty />} />
+        <Route path="receipt-designer" element={<ReceiptDesigner />} />
+        <Route path="items-update" element={<ItemsUpdate />} />
+        <Route path="customer-loader" element={<CustomerLoader />} />
+        <Route path="sync" element={<SyncData />} />
+        <Route path="maintenance" element={<Maintenance />} />
+        <Route path="item-deletion" element={<ItemDeletion />} />
+        <Route path="prices" element={<PriceChange />} />
+        <Route path="attributes" element={<Attributes />} />
+        <Route path="feedback" element={<Feedback />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="labels" element={<Labels />} />
         <Route path="expenses" element={<Expenses />} />
         <Route path="closing" element={<DayClose />} />

@@ -9,6 +9,7 @@ const CFG = {
   icon: "truck",
   addLabel: "New supplier",
   canAdd: "stock",
+  rights: { save: "suppliers.save", pay: "suppliers.payment", opening: "suppliers.opening" },
   totalLabel: "You owe suppliers",
   balanceLabel: "Shop owes",
   owedTone: "text-ink",

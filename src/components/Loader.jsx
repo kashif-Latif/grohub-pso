@@ -3,16 +3,16 @@ import Icon from "./Icon";
 /** Full-screen branded splash: barcode mark with a warm scan line. */
 export function Splash({ label = "Loading" }) {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-5 bg-counter text-white">
+    <div className="flex min-h-full flex-col items-center justify-center gap-5 bg-counter text-snow">
       <div className="brand-splash facet relative flex h-20 w-20 items-center justify-center rounded-[20px] bg-gradient-to-br from-signal-bright to-signal shadow-lift">
-        <Icon name="barcode" className="h-10 w-10 text-white" />
+        <Icon name="barcode" className="h-10 w-10 text-snow" />
         <span className="splash-scan" />
       </div>
       <div className="text-center">
         <p className="text-md font-extrabold tracking-tight">
           Grohub <span className="text-marigold">POS</span>
         </p>
-        <p className="mt-1 text-sm text-white/55">{label}…</p>
+        <p className="mt-1 text-sm text-snow/55">{label}…</p>
       </div>
     </div>
   );

@@ -32,7 +32,7 @@ const asRow = (r) => ({ ...r, date: r.at, time: timeOf(r.at), type: KIND[r.kind]
 
 /** Every stock movement with its article, paged on the server (no 19k product download). */
 export default function Ledger() {
-  const { shop } = useApp();
+  const { shop, has } = useApp();
   const toast = useToast();
   const [query, setQuery] = useState("");
   const q = useDebounced(query);
@@ -69,7 +69,7 @@ export default function Ledger() {
     <>
       <PageHead title="Stock ledger" subtitle={`${shop.name} · every stock in and out`}>
         <div className="flex gap-2">
-          <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />
+          {has("ledger.export") && <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
           <button onClick={data.reload} className="btn-quiet focus-ring h-10"><Icon name="refresh" className="h-4 w-4" /> Refresh</button>
         </div>
       </PageHead>

@@ -21,8 +21,9 @@ const COLS = [
 
 /** Shop stock: only one page of articles is loaded (100 by default); the server searches all 19k. */
 export default function Stock() {
-  const { shop, isAdmin: headOffice, can } = useApp();
-  const isAdmin = headOffice || !!can?.stock; // cost and corrections: Head Office and shop managers
+  const { shop, has } = useApp();
+  const isAdmin = has("stock.cost"); // cost price and cost value
+  const canAdjust = has("stock.adjust");
   const toast = useToast();
   const [query, setQuery] = useState("");
   const q = useDebounced(query);
@@ -79,7 +80,7 @@ export default function Stock() {
     <>
       <PageHead title="Shop stock" subtitle={shop.name}>
         <div className="flex gap-2">
-          <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />
+          {has("stock.export") && <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
           <button onClick={data.reload} className="btn-quiet focus-ring h-10"><Icon name="refresh" className="h-4 w-4" /> Refresh</button>
         </div>
       </PageHead>
@@ -141,7 +142,7 @@ export default function Stock() {
                       <td className="px-3 py-2 text-right tnum">{rs(p.p)}</td>
                       <td className={`px-3 py-2 text-right font-bold tnum ${p.q < 0 ? "text-danger" : +p.q === 0 ? "text-mist" : "text-ink"}`}>{qty(p.q)}</td>
                       <td className="px-3 py-2 text-right">
-                        {isAdmin && (
+                        {canAdjust && (
                           <button onClick={() => { setEdit(p); setNewQty(String(p.q)); setReason(""); }} className="press rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">Adjust</button>
                         )}
                       </td>
