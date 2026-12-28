@@ -4,7 +4,10 @@ import { NAV_GROUPS, GUARDED, allowed } from "../config/nav";
 import { signOut } from "../lib/auth";
 import { lastShop, rememberShop } from "../lib/session";
 import { fetchProfile } from "../lib/profile";
-import { myShops, syncSales, myAccess, configGet, templates as fetchTemplates, notifications as fetchNotes, catalogFresh } from "../lib/pos";
+import { myShops, syncSales, myAccess, configGet, templates as fetchTemplates, notifications as fetchNotes, catalogFresh, sessionCheck, claimSession } from "../lib/pos";
+import { deviceName } from "../lib/device";
+import Icon from "./Icon";
+import { longDate, timeOf } from "../lib/format";
 import { onPendingChange, pendingCount } from "../lib/offline";
 import { setReceiptTemplate } from "../lib/receipt";
 import { AppContext } from "../lib/appContext";
@@ -48,6 +51,9 @@ export default function AppShell({ session }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [theme, setThemeState] = useState(savedTheme);
+  // One device per login: null = fine; { device, ip, since, status } = another device took over (or Head Office signed us out).
+  const [kicked, setKicked] = useState(null);
+  const [device, setDevice] = useState(null);
   const [lang, setLangState] = useState(savedLang);
 
   const setTheme = useCallback((t) => { applyTheme(t); setThemeState(t); }, []);
@@ -81,13 +87,52 @@ export default function AppShell({ session }) {
     }
   }, [toast]);
 
-  // Drain the outbox whenever we're online — on load, on reconnect, every 30s.
+  // Is this still the device this login is active on? Checked on open, every 20 seconds and when the
+  // window comes back to the front. A device with no record yet claims it (first open after the update).
   useEffect(() => {
-    if (!online) return;
+    let alive = true;
+    const check = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const r = await sessionCheck();
+        if (!alive) return;
+        if (r.status === "none") {
+          const c = await claimSession(deviceName());
+          if (alive) setDevice({ device: c.device, ip: c.ip, since: new Date().toISOString() });
+        } else if (r.status === "active") setDevice(r);
+        else if (r.status === "replaced" || r.status === "revoked") setKicked(r);
+      } catch (e) {
+        if (e?.kicked) setKicked((k) => k || { status: "replaced" });
+      }
+    };
+    check();
+    const t = setInterval(check, 20000);
+    const onFocus = () => document.visibilityState === "visible" && check();
+    const onKicked = () => check();
+    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("grohub-kicked", onKicked);
+    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onFocus); window.removeEventListener("focus", onFocus); window.removeEventListener("grohub-kicked", onKicked); };
+  }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Right after signing in here: say which device was signed out.
+  useEffect(() => {
+    try {
+      const r = JSON.parse(sessionStorage.getItem("grohub-pos-replaced") || "null");
+      if (r) {
+        sessionStorage.removeItem("grohub-pos-replaced");
+        toast({ type: "ok", text: `Signed in here. The other device was signed out: ${r.device || "unknown device"}${r.ip ? ` · IP ${r.ip}` : ""}` });
+      }
+    } catch { /* ignore */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Drain the outbox whenever we're online — on load, on reconnect, every 30s (not once signed out elsewhere).
+  useEffect(() => {
+    if (!online || kicked) return;
     runSync(true);
     const id = setInterval(() => runSync(true), 30000);
     return () => clearInterval(id);
-  }, [online, runSync]);
+  }, [online, runSync, kicked]);
 
   const [profile, setProfile] = useState(null);
   const [can, setCan] = useState(null);
@@ -197,13 +242,14 @@ export default function AppShell({ session }) {
       : { type: "ok", text: `All synced: ${done.join(", ")}.` });
   }
 
+  if (kicked) return <SignedOutElsewhere info={kicked} pending={pending} onSignIn={handleSignOut} />;
   if (shops === null || (shops.length > 0 && !shop)) return <Splash label="Opening your till" />;
 
   const role = profile?.isSuperAdmin ? "Super admin" : can?.group?.name || (isAdmin ? "Head Office" : isManager ? "Shop manager" : "Cashier");
   const ctx = {
     session, profile, isAdmin, isManager, can: can || {}, has, rights, group: can?.group || null, config, reloadConfig: load,
     templates: tpl, reloadTemplates: loadTemplates, shop, shops, setShop, canSwitch, reloadShops: load,
-    openFeedback: () => setFeedbackOpen(true), reloadNotes: loadNotes,
+    openFeedback: () => setFeedbackOpen(true), reloadNotes: loadNotes, device,
   };
 
   // A login can't open a screen it has no right to, even by typing the address.
@@ -267,5 +313,31 @@ export default function AppShell({ session }) {
         </div>
       </AppContext.Provider>
     </PrefsContext.Provider>
+  );
+}
+
+/** Shown when this login was signed in on another device (or Head Office signed it out). */
+function SignedOutElsewhere({ info, pending, onSignIn }) {
+  const revoked = info.status === "revoked";
+  return (
+    <main className="flex min-h-full items-center justify-center bg-paper p-5">
+      <div className="card w-full max-w-md p-6 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-danger/10 text-danger"><Icon name="lock" className="h-7 w-7" /></span>
+        <h1 className="mt-4 text-xl font-extrabold text-ink">{revoked ? "Signed out by Head Office" : "Signed in on another device"}</h1>
+        <p className="mt-2 text-base text-mist">
+          {revoked ? "Head Office signed this login out of this device." : "This login can be used on one device at a time, and it was just signed in somewhere else."}
+        </p>
+        {!revoked && (info.device || info.ip) && (
+          <div className="mt-4 rounded-control border border-line bg-white px-4 py-3 text-left text-sm">
+            <p className="flex justify-between gap-3"><span className="text-mist">Device</span><b className="text-ink">{info.device || "Unknown"}</b></p>
+            {info.ip && <p className="flex justify-between gap-3"><span className="text-mist">IP address</span><b className="tnum text-ink">{info.ip}</b></p>}
+            {info.since && <p className="flex justify-between gap-3"><span className="text-mist">Signed in</span><b className="text-ink">{longDate(info.since)}, {timeOf(info.since)}</b></p>}
+          </div>
+        )}
+        {pending > 0 && <p className="mt-3 text-sm font-semibold text-signal">{pending} bill(s) made on this device are kept safe and are sent when you sign in again.</p>}
+        <p className="mt-3 text-sm text-mist">If this wasn't you, sign in again here and change the password.</p>
+        <button onClick={onSignIn} className="btn-primary focus-ring mt-5 w-full">Sign in again</button>
+      </div>
+    </main>
   );
 }

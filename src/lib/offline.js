@@ -128,7 +128,7 @@ export async function syncSales(send) {
       });
       synced++;
     } catch (e) {
-      if (isNetworkError(e)) break; // still offline — try again later
+      if (isNetworkError(e) || e?.kicked) break; // still offline, or this device was signed out — keep the bills and try later
       // A real rejection (e.g. return failed validation). Flag for attention;
       // never silently drop it.
       await patchSale(rec.client_id, { status: "error", tries: (rec.tries || 0) + 1, last_error: String(e?.message || e) });

@@ -9,7 +9,16 @@ import { queueSale, syncSales as runSync, isNetworkError } from "./offline";
  */
 async function rpc(name, args) {
   const { data, error } = await supabase.rpc(name, args);
-  if (error) throw new Error(cleanMessage(error.message));
+  if (error) {
+    // This login was signed in on another device: tell the app, which signs this device out.
+    if (String(error.message).includes("SIGNED_OUT_ELSEWHERE")) {
+      try { window.dispatchEvent(new Event("grohub-kicked")); } catch { /* not in a browser */ }
+      const e = new Error("This login is now used on another device. Sign in again to use it here.");
+      e.kicked = true;
+      throw e;
+    }
+    throw new Error(cleanMessage(error.message));
+  }
   return data;
 }
 async function read(builder) {
@@ -382,3 +391,9 @@ export const priceList = (catalog, q, dept, offset = 0, limit = 100) =>
 export const priceChange = (kind, rows) => rpc("pos_price_change", { p_kind: kind, p_rows: rows });
 export const priceHistory = (product) => rpc("pos_price_history", { p_product: product });
 export const attributesSave = (rows) => rpc("pos_attributes_save", { p_rows: rows });
+
+/* ---- one device per login ---- */
+export const claimSession = (device) => rpc("pos_claim_session", { p_device: device, p_user_agent: navigator.userAgent });
+export const sessionCheck = () => rpc("pos_session_check");
+export const sessionRevoke = (user) => rpc("pos_session_revoke", { p_user: user });
+export const loginHistory = (user) => rpc("pos_login_history", { p_user: user });

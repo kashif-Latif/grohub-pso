@@ -1,4 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { deviceName, setDeviceName, autoDeviceName } from "../lib/device";
+import * as pos from "../lib/pos";
+import { useToast } from "../components/Toast";
+import { longDate, timeOf } from "../lib/format";
 import { useApp } from "../lib/appContext";
 import { usePrefs } from "../lib/prefs";
 import Icon from "../components/Icon";
@@ -6,8 +11,19 @@ import { Card, PageHead, Toggle, Pill } from "../components/ui";
 
 /** Profile settings: who is signed in, their group and rights count, and this device's theme and language. */
 export default function Settings() {
-  const { profile, session, group, rights, isAdmin, shop, has } = useApp();
+  const { profile, session, group, rights, isAdmin, shop, has, device } = useApp();
   const { theme, setTheme, lang, setLang } = usePrefs();
+  const toast = useToast();
+  const [name, setName] = useState(deviceName());
+  async function saveName() {
+    setDeviceName(name);
+    try {
+      await pos.claimSession(deviceName());
+      toast({ type: "ok", text: `This device is now called "${deviceName()}"` });
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    }
+  }
   return (
     <>
       <PageHead title="Settings" subtitle="Your login and this device" />
@@ -28,6 +44,19 @@ export default function Settings() {
         <Card>
           <h2 className="mb-1 text-md font-bold text-ink">This device</h2>
           <p className="mb-2 text-sm text-mist">Saved on this computer or phone only.</p>
+          <div className="mb-3 rounded-control border border-line bg-white p-3">
+            <p className="text-sm font-semibold text-ink">This login is signed in here only</p>
+            <p className="text-xs text-mist">
+              {device ? `${device.device || deviceName()}${device.ip ? ` · IP ${device.ip}` : ""}${device.since ? ` · since ${longDate(device.since)}, ${timeOf(device.since)}` : ""}` : deviceName()}.
+              Signing in on another device signs this one out.
+            </p>
+            <label className="label mt-3">Name of this device</label>
+            <div className="flex gap-2">
+              <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={autoDeviceName()} maxLength={60} />
+              <button onClick={saveName} className="btn-quiet focus-ring shrink-0">Save</button>
+            </div>
+            <p className="mt-1 text-xs text-mist">e.g. "DHA counter 1". Head Office sees it in Security users.</p>
+          </div>
           <Toggle checked={theme === "dark"} onChange={(v) => setTheme(v ? "dark" : "light")} label="Dark mode" hint="Easier on the eyes at night. Receipts still print white." />
           <div className="mt-2">
             <span className="label">Menu language</span>

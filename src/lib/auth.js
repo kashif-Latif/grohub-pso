@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { fetchProfile } from "./profile";
+import { deviceName } from "./device";
 
 /** Turn a Supabase auth error into a short message for the screen. */
 function authErrorMessage(error) {
@@ -40,9 +41,9 @@ export async function signInToShop({ login, password }) {
     .select("branch_id")
     .eq("user_id", data.user.id)
     .eq("active", true);
-  if (links?.length) return { ok: true, shopId: links[0].branch_id };
-  if (profile?.isSuperAdmin) return { ok: true, shopId: null };
-  await supabase.auth.signOut();
+  if (links?.length) { await claimThisDevice(); return { ok: true, shopId: links[0].branch_id }; }
+  if (profile?.isSuperAdmin) { await claimThisDevice(); return { ok: true, shopId: null }; }
+  await supabase.auth.signOut({ scope: "local" });
   return { ok: false, message: "This login is not linked to a shop yet. Ask Head Office." };
 }
 
@@ -60,14 +61,27 @@ export async function signInAsAdmin({ email, password }) {
 
   const profile = await fetchProfile(data.user.id);
   if (!profile?.isSuperAdmin) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return { ok: false, message: "This account isn't an admin. Use Shop sign-in and choose your shop." };
   }
+  await claimThisDevice();
   return { ok: true };
 }
 
+/**
+ * One device per login: make this device the active one. The device that had this
+ * login before is signed out by the database. Kept for the next screen to show.
+ */
+async function claimThisDevice() {
+  try {
+    const { data } = await supabase.rpc("pos_claim_session", { p_device: deviceName(), p_user_agent: navigator.userAgent });
+    if (data?.replaced) sessionStorage.setItem("grohub-pos-replaced", JSON.stringify(data.replaced));
+  } catch { /* the app checks again when it opens */ }
+}
+
+/** Sign out of this device only (other apps and devices are not touched). */
 export async function signOut() {
-  await supabase?.auth.signOut();
+  await supabase?.auth.signOut({ scope: "local" });
   // The next person on this till must not see the last login's shop list.
   try { localStorage.removeItem("grohub-pos-shops"); localStorage.removeItem("grohub-pos-shop"); } catch { /* private mode */ }
 }

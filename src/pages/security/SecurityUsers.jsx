@@ -22,6 +22,7 @@ export default function SecurityUsers() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
+  const [history, setHistory] = useState(null); // { user, rows }
   const tillShops = (shops || []).filter((s) => s.kind !== "ho");
   const groupList = (groups.data || []).filter((g) => g.type !== "admin" || isAdmin);
   const pickedGroup = (groups.data || []).find((g) => String(g.id) === String(form?.group_id));
@@ -53,6 +54,20 @@ export default function SecurityUsers() {
       setBusy(false);
     }
   }
+  async function signOutDevice(u) {
+    if (!window.confirm(`Sign "${u.login}" out of ${u.device || "its device"}? They can sign in again with the password.`)) return;
+    try {
+      await pos.sessionRevoke(u.user_id);
+      toast({ type: "ok", text: `"${u.login}" is signed out of ${u.device || "its device"} within 20 seconds` });
+      list.reload();
+    } catch (e) {
+      toast({ type: "error", text: e.message });
+    }
+  }
+  async function showHistory(u) {
+    setHistory({ user: u, rows: null });
+    try { setHistory({ user: u, rows: await pos.loginHistory(u.user_id) }); } catch (e) { toast({ type: "error", text: e.message }); setHistory(null); }
+  }
   async function toggle(u) {
     if (u.active && !window.confirm(`Switch off "${u.login}"? They are signed out and can't sign in until switched back on.`)) return;
     try {
@@ -68,7 +83,7 @@ export default function SecurityUsers() {
 
   return (
     <>
-      <PageHead title="Security users" subtitle="Every login, its group and its shop. The group decides what the login can do.">
+      <PageHead title="Security users" subtitle="Every login, its group, its shop and the one device it is signed in on. Signing in on a new device signs the old one out.">
         {has("users.save") && (
           <button onClick={() => { setShow(false); setForm(blank); }} className="btn-primary focus-ring h-10 px-4">
             <Icon name="plus" className="h-4 w-4" /> New user
@@ -97,7 +112,7 @@ export default function SecurityUsers() {
                   <th className="px-4 py-3 font-semibold">Group</th>
                   <th className="hidden px-4 py-3 font-semibold sm:table-cell">Shop</th>
                   <th className="hidden px-4 py-3 font-semibold sm:table-cell">Status</th>
-                  <th className="hidden px-4 py-3 font-semibold lg:table-cell">Last signed in</th>
+                  <th className="hidden px-4 py-3 font-semibold lg:table-cell">Signed in on</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -114,7 +129,14 @@ export default function SecurityUsers() {
                       <td className="px-4 py-3">{u.group ? <Pill tone={u.group_type === "admin" ? "signal" : "plain"}>{u.group}</Pill> : <span className="text-mist">No group</span>}</td>
                       <td className="hidden px-4 py-3 text-ink sm:table-cell">{u.shop || (u.group_type === "admin" ? "All shops" : "—")}</td>
                       <td className="hidden px-4 py-3 sm:table-cell">{u.active ? <Pill tone="ok">Active</Pill> : <Pill tone="plain">Off</Pill>}</td>
-                      <td className="hidden px-4 py-3 text-mist lg:table-cell">{u.last_sign_in ? `${longDate(u.last_sign_in)}, ${timeOf(u.last_sign_in)}` : "Never"}</td>
+                      <td className="hidden px-4 py-3 lg:table-cell">
+                        {u.device ? (
+                          <>
+                            <span className="block font-semibold text-ink">{u.device}</span>
+                            <span className="block text-xs text-mist">{u.device_ip ? `IP ${u.device_ip} · ` : ""}since {longDate(u.device_since)}, {timeOf(u.device_since)}</span>
+                          </>
+                        ) : <span className="text-mist">{u.last_sign_in ? `Not signed in · last ${longDate(u.last_sign_in)}` : "Never signed in"}</span>}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap justify-end gap-1.5">
                           {has("users.update") && !me && (u.group_type !== "admin" || isAdmin) && (
@@ -122,6 +144,10 @@ export default function SecurityUsers() {
                           )}
                           {has("users.update") && u.kind === "shop" && (u.group_type !== "admin" || isAdmin) && (
                             <RowButton onClick={() => { setShow(false); setForm({ mode: "password", user_id: u.user_id, login: u.login, password: "" }); }}>Password</RowButton>
+                          )}
+                          <RowButton onClick={() => showHistory(u)}>History</RowButton>
+                          {has("users.update") && u.device && !me && (u.group_type !== "admin" || isAdmin) && (
+                            <RowButton tone="danger" onClick={() => signOutDevice(u)}>Sign out device</RowButton>
                           )}
                           {has("users.delete") && u.kind === "shop" && !me && (u.group_type !== "admin" || isAdmin) && (
                             <RowButton tone={u.active ? "danger" : "ok"} onClick={() => toggle(u)}>{u.active ? "Switch off" : "Switch on"}</RowButton>
@@ -136,6 +162,22 @@ export default function SecurityUsers() {
           </div>
         </Card>
       )}
+
+      <Modal open={!!history} onClose={() => setHistory(null)} title={history ? `Sign-ins — ${history.user.login}` : ""} wide>
+        {history && (history.rows == null ? <Skeleton className="h-24" /> : !history.rows.length ? <p className="text-sm text-mist">No sign-ins recorded yet. Sign-ins are recorded from today.</p> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs uppercase text-mist"><th className="py-1.5">When</th><th>What</th><th>Device</th><th>IP address</th></tr></thead>
+            <tbody>{history.rows.map((h) => (
+              <tr key={h.id} className="border-t border-line/70">
+                <td className="py-1.5 text-mist">{longDate(h.at)}, {timeOf(h.at)}</td>
+                <td className={h.kind === "sign_in" ? "text-ok" : "text-danger"}>{h.kind === "sign_in" ? "Signed in" : h.kind === "replaced" ? "Signed out (used on another device)" : `Signed out by ${h.by_name || "Head Office"}`}</td>
+                <td className="text-ink">{h.device_name || "—"}</td>
+                <td className="tnum text-ink">{h.ip || "—"}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        ))}
+      </Modal>
 
       <Modal open={!!form} onClose={() => setForm(null)}
         title={form?.mode === "password" ? `Change password — ${form.login}` : form?.mode === "edit" ? `Edit — ${form.login}` : "New user"}
