@@ -13,7 +13,7 @@ import { Spinner, Skeleton } from "../components/Loader";
 import { rs, qty, num, timeOf } from "../lib/format";
 
 export default function Receive() {
-  const { shop } = useApp();
+  const { shop, has } = useApp();
   const toast = useToast();
   const cat = useAsync(() => pos.catalogFast(shop.branch_id), [shop.branch_id]);
   const sups = useAsync(() => pos.suppliers(shop.branch_id), [shop.branch_id]);
@@ -80,6 +80,13 @@ export default function Receive() {
   return (
     <>
       <PageHead title="Receive stock" subtitle={shop.name} />
+      {has?.("dispatch.admin") && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-line bg-white/90 px-4 py-3">
+          <Icon name="truck" className="h-5 w-5 text-signal" />
+          <span className="min-w-0 flex-1 text-sm text-ink">Have a Head Office dispatch sheet for the branches? Make all the GRNs from it in one go.</span>
+          <button onClick={() => navigate("/till/dispatch")} className="btn-quiet focus-ring h-10 px-4 text-sm">Head Office dispatch</button>
+        </div>
+      )}
       {lastGrn && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-line bg-white/90 px-4 py-3">
           <Icon name="barcode" className="h-5 w-5 text-signal" />

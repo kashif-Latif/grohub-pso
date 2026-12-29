@@ -12,6 +12,7 @@ const Sales = lazy(() => import("./pages/Sales"));
 const Stock = lazy(() => import("./pages/Stock"));
 const Receive = lazy(() => import("./pages/Receive"));
 const SendStock = lazy(() => import("./pages/SendStock"));
+const Dispatch = lazy(() => import("./pages/Dispatch"));
 const Transfers = lazy(() => import("./pages/Transfers"));
 const Products = lazy(() => import("./pages/Products"));
 const Ledger = lazy(() => import("./pages/Ledger"));
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="stock" element={<Stock />} />
         <Route path="receive" element={<Receive />} />
         <Route path="send" element={<SendStock />} />
+        <Route path="dispatch" element={<Dispatch />} />
         <Route path="transfers" element={<Transfers />} />
         <Route path="products" element={<Products />} />
         <Route path="ledger" element={<Ledger />} />

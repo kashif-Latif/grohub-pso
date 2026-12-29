@@ -49,6 +49,7 @@ const UR = {
   "Item attributes": "آئٹم کی خصوصیات",
   Purchase: "خریداری",
   "Receive / GRN": "مال وصولی / جی آر این",
+  "Head Office dispatch": "ہیڈ آفس ڈسپیچ",
   "Purchase orders": "پرچیز آرڈر",
   "Return to supplier": "سپلائر کو واپسی",
   Parties: "پارٹیاں",

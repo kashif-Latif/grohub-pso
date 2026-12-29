@@ -45,6 +45,8 @@ export const NAV_GROUPS = [
     icon: "receive",
     items: [
       { key: "receive", label: "Receive / GRN", icon: "receive", to: "/till/receive", right: "receive.view" },
+      // Head Office admins only: "dispatch.admin" is not in the rights list, so only admin groups have it.
+      { key: "dispatch", label: "Head Office dispatch", icon: "truck", to: "/till/dispatch", right: "dispatch.admin" },
       { key: "po", label: "Purchase orders", icon: "ledger", to: "/till/purchase-orders", right: "po.view" },
       { key: "rtv", label: "Return to supplier", icon: "return", to: "/till/supplier-returns", right: "rtv.view" },
     ],

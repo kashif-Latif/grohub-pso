@@ -397,3 +397,10 @@ export const claimSession = (device) => rpc("pos_claim_session", { p_device: dev
 export const sessionCheck = () => rpc("pos_session_check");
 export const sessionRevoke = (user) => rpc("pos_session_revoke", { p_user: user });
 export const loginHistory = (user) => rpc("pos_login_history", { p_user: user });
+
+/* ---- Head Office dispatch sheet -> GRNs (admins only) ---- */
+export const dispatchSetup = (branch) => rpc("pos_dispatch_setup", { p_branch: branch });
+export const dispatchLookup = (branch, codes) => rpc("pos_dispatch_lookup", { p_branch: branch, p_codes: codes });
+export const postDispatch = (payload) => rpc("pos_post_dispatch", { p: payload });
+export const dispatchGet = (id) => rpc("pos_dispatch_get", { p_id: id });
+export const dispatchList = (branch, limit = 50) => rpc("pos_dispatch_list", { p_branch: branch, p_limit: limit });
