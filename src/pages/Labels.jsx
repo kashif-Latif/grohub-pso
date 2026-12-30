@@ -8,6 +8,8 @@ import { Card, PageHead, Empty, Pill } from "../components/ui";
 import { searchProducts } from "../lib/search";
 import { PRESETS, DEFAULTS, loadSettings, saveSettings, checkFit, drawLabel, printLabels } from "../lib/labels";
 import { takeQueuedLabels } from "../lib/labelQueue";
+import { Tabs } from "../components/ui";
+import CarrefourLabels from "./CarrefourLabels";
 
 
 const Num = ({ label, value, onChange, step = 0.1, suffix = "mm" }) => (
@@ -26,6 +28,15 @@ const Num = ({ label, value, onChange, step = 0.1, suffix = "mm" }) => (
  * with a fit check per item, alignment nudges and a test page.
  */
 export default function Labels() {
+  const { isAdmin } = useApp();
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem("grohub-pos-label-mode") || "shop"; } catch { return "shop"; } });
+  useEffect(() => { try { localStorage.setItem("grohub-pos-label-mode", mode); } catch { /* ignore */ } }, [mode]);
+  // Carrefour / Hyperstar labels are Head Office work: admins only.
+  const tabs = isAdmin ? <Tabs tabs={[["shop", "Shop labels (TopShop / Fashion Collection)"], ["carrefour", "Carrefour / Hyperstar"]]} value={mode} onChange={setMode} /> : null;
+  return isAdmin && mode === "carrefour" ? <CarrefourLabels modeTabs={tabs} /> : <ShopLabels modeTabs={tabs} />;
+}
+
+function ShopLabels({ modeTabs }) {
   const { shop, has, templates, reloadTemplates, config } = useApp();
   const toast = useToast();
   // The shop's saved template (Utilities → Barcode template) is the starting point; this browser keeps its own tweaks.
@@ -120,6 +131,7 @@ export default function Labels() {
         <button onClick={() => doPrint(true)} className="btn-quiet focus-ring h-10"><Icon name="grid" className="h-4 w-4" /> Test print</button>
         <button onClick={() => doPrint(false)} disabled={!total} className="btn-primary focus-ring h-10 px-4"><Icon name="print" className="h-4 w-4" /> Print {total || ""} label{total === 1 ? "" : "s"}</button>
       </PageHead>
+      {modeTabs}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
@@ -158,6 +170,8 @@ export default function Labels() {
               )}
             </div>
           </Card>
+
+          {has("products.save") && <NewArticle shop={shop} toast={toast} onAdded={(p) => { add(p); cat.reload?.(); }} />}
 
           <Card className="!p-0">
             {checked.length === 0 ? (
@@ -254,6 +268,12 @@ export default function Labels() {
               </label>
               <Num label="Bar height" value={s.barMm} onChange={(v) => set("barMm", v)} />
             </div>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-mist">Letters</span>
+              <select className="field" value={s.font || "arial"} onChange={(e) => set("font", e.target.value)}>
+                <option value="arial">Plain (Arial)</option><option value="times">Like the TopShop Nimbus label (Times)</option>
+              </select>
+            </label>
           </Card>
 
           <Card className="space-y-2.5">
@@ -277,5 +297,62 @@ export default function Labels() {
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * A new article that has no barcode yet: pick its series (section 41, 44, 60… or LM, SN…) and the POS
+ * gives it the next free number (4400689 -> 4400690), saves it, and puts it on the label list.
+ * An article already in the list keeps its saved barcode: find it with the search box above.
+ */
+function NewArticle({ shop, toast, onAdded }) {
+  const [open, setOpen] = useState(false);
+  const series = useAsync(() => (open ? pos.barcodeSeries(shop.catalog) : Promise.resolve(null)), [open, shop.catalog]);
+  const [f, setF] = useState({ prefix: "", name: "", retail_price: "", cost_price: "", size: "", color: "", qty: 1 });
+  const [busy, setBusy] = useState(false);
+  const pick = (series.data || []).find((x) => x.prefix === f.prefix);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  async function save(e) {
+    e.preventDefault();
+    if (!f.prefix) return toast({ type: "error", text: "Choose the barcode series (section)" });
+    if (!f.name.trim()) return toast({ type: "error", text: "Article name is required" });
+    if (!(Number(f.retail_price) > 0)) return toast({ type: "error", text: "Sale price is required" });
+    setBusy(true);
+    try {
+      const r = await pos.saveProduct({ catalog: shop.catalog, prefix: f.prefix, name: f.name.trim().toUpperCase(), department: pick?.department || undefined,
+        retail_price: Number(f.retail_price), cost_price: Number(f.cost_price) || 0, size: f.size.trim() || undefined, color: f.color.trim() || undefined });
+      onAdded({ id: r.id, b: r.barcode, n: r.name, p: r.retail_price, s: r.size, c: r.color, qty: Math.max(1, Number(f.qty) || 1) });
+      toast({ type: "ok", text: `New barcode ${r.barcode} saved for ${r.name}` });
+      setF((x) => ({ ...x, name: "", retail_price: "", cost_price: "", size: "", color: "", qty: 1 }));
+      series.reload();
+    } catch (err) { toast({ type: "error", text: err.message }); } finally { setBusy(false); }
+  }
+  if (!open) return (
+    <button onClick={() => setOpen(true)} className="btn-quiet focus-ring w-full justify-center"><Icon name="plus" className="h-4 w-4" /> New article — make its barcode</button>
+  );
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="font-bold text-ink">New article — next barcode</h3>
+        <button onClick={() => setOpen(false)} className="text-xs font-semibold text-mist hover:text-ink">Close</button>
+      </div>
+      <form onSubmit={save} className="grid gap-2 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className="mb-1 block text-xs font-semibold text-mist">Barcode series (section)</span>
+          <select className="field" value={f.prefix} onChange={set("prefix")}>
+            <option value="">{series.loading ? "Loading…" : "Choose…"}</option>
+            {(series.data || []).map((x) => <option key={x.prefix} value={x.prefix}>{x.prefix} · {x.department || "—"} · last {x.last} → next {x.next}</option>)}
+          </select>
+        </label>
+        {pick && <p className="rounded-control bg-signal-soft px-3 py-2 text-sm text-ink sm:col-span-2">This article gets barcode <b className="tnum">{pick.next}</b> (taken when you save).</p>}
+        <input className="field sm:col-span-2" placeholder="Article name (e.g. KID HI NECK 4-6Y-W26)" value={f.name} onChange={set("name")} />
+        <input className="field" inputMode="decimal" placeholder="Sale price" value={f.retail_price} onChange={set("retail_price")} />
+        <input className="field" inputMode="decimal" placeholder="Cost price" value={f.cost_price} onChange={set("cost_price")} />
+        <input className="field" placeholder="Size (optional)" value={f.size} onChange={set("size")} />
+        <input className="field" placeholder="Colour (optional)" value={f.color} onChange={set("color")} />
+        <input className="field" inputMode="numeric" placeholder="Labels" value={f.qty} onChange={set("qty")} />
+        <button type="submit" disabled={busy} className="btn-primary focus-ring">{busy ? "Saving…" : "Save and add to labels"}</button>
+      </form>
+    </Card>
   );
 }

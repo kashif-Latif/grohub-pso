@@ -7,7 +7,8 @@
 // Keys live in Supabase secrets, never in the app:
 //   GEMINI_API_KEY  (first choice; reads photos and PDFs)
 //   GROQ_API_KEY    (backup; photos only)
-//   GEMINI_MODEL / GROQ_MODEL  optional, to pin a model name
+//   DISPATCH_GEMINI_MODEL / DISPATCH_GROQ_MODEL  optional, to pin a model name for this reader only
+//   (GEMINI_MODEL is not used: other functions set it to models that cannot read pictures)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -38,8 +39,8 @@ keep row order; use the same branch labels in every row's qty as in "branches"; 
 async function gemini(mime: string, data: string) {
   const key = env("GEMINI_API_KEY");
   if (!key) throw new Error("GEMINI_API_KEY is not set");
-  const models = env("GEMINI_MODEL") ? [env("GEMINI_MODEL")] : ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
-  let last = "";
+  const models = [...new Set([env("DISPATCH_GEMINI_MODEL"), "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite"].filter(Boolean))];
+  const tried: string[] = [];
   for (const model of models) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
@@ -54,17 +55,18 @@ async function gemini(mime: string, data: string) {
       const text = (body?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
       return { provider: `Gemini (${model})`, text };
     }
-    last = `${model}: ${r.status} ${body?.error?.message ?? ""}`.trim();
-    if (![404, 429, 500, 503].includes(r.status)) break; // bad key or bad input: another model will not help
+    tried.push(`${model}: ${r.status} ${String(body?.error?.message ?? "").slice(0, 120)}`.trim());
+    // a bad key will not work with any model; anything else (model gone, busy, cannot read pictures) tries the next one
+    if (r.status === 401 || r.status === 403 || /API key/i.test(body?.error?.message ?? "")) break;
   }
-  throw new Error(`Gemini could not read it (${last})`);
+  throw new Error(`Gemini could not read it (${tried.join("; ")})`);
 }
 
 async function groq(mime: string, data: string) {
   const key = env("GROQ_API_KEY");
   if (!key) throw new Error("GROQ_API_KEY is not set");
   if (!mime.startsWith("image/")) throw new Error("Groq reads photos only, not PDFs");
-  const models = env("GROQ_MODEL") ? [env("GROQ_MODEL")] : ["qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct"];
+  const models = [...new Set([env("DISPATCH_GROQ_MODEL"), "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct"].filter(Boolean))];
   let last = "";
   for (const model of models) {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -80,7 +82,7 @@ async function groq(mime: string, data: string) {
     const body = await r.json().catch(() => ({}));
     if (r.ok) return { provider: `Groq (${model})`, text: body?.choices?.[0]?.message?.content ?? "" };
     last = `${model}: ${r.status} ${body?.error?.message ?? ""}`.trim();
-    if (![400, 404, 429, 500, 503].includes(r.status)) break;
+    if (r.status === 401 || r.status === 403) break;
   }
   throw new Error(`Groq could not read it (${last})`);
 }

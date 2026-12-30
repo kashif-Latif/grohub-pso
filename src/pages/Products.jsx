@@ -142,6 +142,8 @@ export default function Products() {
     return () => { live = false; clearTimeout(t); };
   }, [pctFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const series = useAsync(() => (form && !form.id ? pos.barcodeSeries(shop.catalog) : Promise.resolve(null)), [!!form && !form?.id, shop.catalog]);
+
   async function save() {
     if (form.pct_code && !/^\d{4,8}$/.test(form.pct_code)) return toast({ type: "error", text: "FBR code must be 4 to 8 digits" });
     if (!form.name.trim()) return toast({ type: "error", text: "Name is required" });
@@ -152,6 +154,7 @@ export default function Products() {
         id: form.id,
         catalog: shop.catalog,
         barcode: form.barcode?.trim() || undefined,
+        prefix: !form.id && !form.barcode?.trim() ? form.prefix || undefined : undefined,
         name: form.name.trim(),
         department: form.department?.trim() || undefined,
         size: form.size?.trim() || undefined,
@@ -308,8 +311,19 @@ export default function Products() {
               </div>
               <div>
                 <label className="label">Barcode</label>
-                <input className="field" value={form.barcode || ""} onChange={(e) => set("barcode", e.target.value)} placeholder={form.id ? "" : "Auto"} disabled={!!form.id} />
+                <input className="field" value={form.barcode || ""} onChange={(e) => set("barcode", e.target.value)}
+                  placeholder={form.id ? "" : (series.data || []).find((x) => x.prefix === form.prefix)?.next || "Auto"} disabled={!!form.id} />
               </div>
+              {!form.id && !form.barcode?.trim() && (
+                <div className="col-span-2">
+                  <label className="label">New barcode series (section)</label>
+                  <select className="field" value={form.prefix || ""} onChange={(e) => { const v = e.target.value; set("prefix", v); const d = (series.data || []).find((x) => x.prefix === v)?.department; if (d && !form.department?.trim()) set("department", d); }}>
+                    <option value="">{series.loading ? "Loading…" : "Default"}</option>
+                    {(series.data || []).map((x) => <option key={x.prefix} value={x.prefix}>{x.prefix} · {x.department || "—"} · next {x.next}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-mist">Leave the barcode empty and the next free number in this series is given when you save.</p>
+                </div>
+              )}
               <div>
                 <label className="label">Size</label>
                 <input className="field" value={form.size} onChange={(e) => set("size", e.target.value)} />

@@ -404,3 +404,8 @@ export const dispatchLookup = (branch, codes) => rpc("pos_dispatch_lookup", { p_
 export const postDispatch = (payload) => rpc("pos_post_dispatch", { p: payload });
 export const dispatchGet = (id) => rpc("pos_dispatch_get", { p_id: id });
 export const dispatchList = (branch, limit = 50) => rpc("pos_dispatch_list", { p_branch: branch, p_limit: limit });
+
+/* ---- barcode series (2 characters + 5-digit number) and Carrefour labels ---- */
+export const barcodeSeries = (catalog) => rpc("pos_barcode_series", { p_catalog: catalog });
+export const nextBarcode = (catalog, prefix) => rpc("pos_next_barcode", { p_catalog: catalog, p_prefix: prefix || null });
+export const carrefourFind = (q) => rpc("pos_carrefour_find", { p_q: q });
