@@ -443,3 +443,60 @@ html.dark img.keep-light, html.dark .theme-light { background: #fff; }
 /* Urdu: a font with the Nastaliq letters, right-to-left inside text only. */
 html[lang="ur"] body { font-family: "Plus Jakarta Sans", "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, sans-serif; }
 .urdu { direction: rtl; unicode-bidi: plaintext; }
+
+/* ── Mirror & motion (Part 1 look) ─────────────────────────────────────────
+   .mirror  – a glossy light band sweeps across the surface on hover (and once on entry)
+   .reflect – a faint mirror image under an icon/tile, like a glass counter top
+   .lift    – hover raises the surface a little
+   .stagger – children rise one after another                                    */
+.mirror { position: relative; overflow: hidden; isolation: isolate; }
+.mirror::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.0) 20%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 80%, transparent 100%);
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+  z-index: 2;
+}
+html.dark .mirror::after { background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.14) 50%, transparent); }
+.mirror:hover::after, .mirror.mirror-once::after { animation: mirror-sweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.mirror.mirror-once::after { animation-delay: var(--d, 0.2s); }
+@keyframes mirror-sweep { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(460%) skewX(-18deg); } }
+
+.reflect { -webkit-box-reflect: below 3px linear-gradient(transparent 55%, rgba(0, 0, 0, 0.22)); }
+
+.lift { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease; }
+.lift:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgb(var(--glass) / 0.7), 0 4px 10px -4px rgba(29, 22, 19, 0.1), 0 22px 40px -18px rgba(217, 72, 15, 0.28); }
+
+.stagger > * { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.stagger > *:nth-child(6) { animation-delay: 0.22s; }
+.stagger > *:nth-child(7) { animation-delay: 0.26s; }
+.stagger > *:nth-child(8) { animation-delay: 0.3s; }
+.stagger > *:nth-child(n + 9) { animation-delay: 0.34s; }
+
+/* Chart bars/arcs grow in */
+.grow-y { transform-origin: bottom; animation: grow-y 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.draw { stroke-dasharray: var(--len, 1000); stroke-dashoffset: var(--len, 1000); animation: draw 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+.donut-in { animation: donut-in 1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes donut-in { from { opacity: 0; transform: rotate(-200deg) scale(0.7); } to { opacity: 1; transform: rotate(-90deg) scale(1); } }
+
+/* The open menu item: a glass pill with a soft glow that slides in */
+.nav-active { animation: nav-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes nav-in { from { opacity: 0.4; transform: translateX(-6px); } to { opacity: 1; transform: translateX(0); } }
+.nav-group-open { animation: fade-in 0.25s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror::after, .stagger > *, .grow-y, .draw, .nav-active, .nav-group-open, .donut-in { animation: none !important; }
+  .draw { stroke-dashoffset: 0; }
+  .lift:hover { transform: none; }
+}

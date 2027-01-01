@@ -166,6 +166,7 @@ export async function receiptHtml(r, template) {
     ${T.customer.balance && (paid("paid_credit") || r.kind === "return") && r.customer_id && r.customer_balance != null ? `<div class="row"><span>Account balance now</span><span>${rs(r.customer_balance)}</span></div>` : ""}
     ${+r.cash_received ? `<div class="row"><span>Received</span><span>${rs(r.cash_received)}</span></div><div class="row"><span>Change</span><span>${rs(r.cash_received - r.net)}</span></div>` : ""}
   </div>
+  ${r.comment ? `<div style="margin-top:6px;font-size:11px;font-weight:600;white-space:pre-line">Note: ${esc(r.comment)}</div>` : ""}
   ${fbr}
   <div class="foot">${esc(T.footer.text || shop.receipt_footer || "Exchange or refund within 7 days with this bill. Thank you!")}</div>
   ${T.footer.poweredBy ? `<div style="text-align:center;font-size:10px;font-weight:700;margin-top:8px">Grohub Solutions POS</div>` : ""}

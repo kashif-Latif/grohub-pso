@@ -14,7 +14,7 @@ function Item({ item, badge, onNavigate, t }) {
       className={({ isActive }) =>
         `press flex h-10 items-center gap-3 rounded-control px-3 text-base font-medium focus-ring ${
           isActive
-            ? "bg-gradient-to-r from-signal-bright to-signal font-semibold text-snow shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]"
+            ? "nav-active mirror bg-gradient-to-r from-signal-bright to-signal font-semibold text-snow shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]"
             : "text-ink hover:bg-paper"
         }`
       }
@@ -101,7 +101,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
                   <Icon name="chevron" className={`h-4 w-4 shrink-0 text-mist transition-transform ${openSet.has(group.label) ? "rotate-180" : ""}`} />
                 </button>
                 {openSet.has(group.label) && (
-                  <div className="mb-1 ml-3 space-y-0.5 border-l border-line pl-2">
+                  <div className="nav-group-open mb-1 ml-3 space-y-0.5 border-l border-line pl-2">
                     {group.items.map((item) => (
                       <Item key={item.key} item={item} badge={item.key === "fbr" ? fbrCount : 0} onNavigate={onClose} t={t} />
                     ))}
@@ -126,7 +126,7 @@ export default function Sidebar({ open, onClose, shops, branchId, canSwitch, onS
               </span>
             </div>
           )}
-          <p className="mt-2 px-1 text-xs text-mist">Version 2.0 · Updated 28 Dec 2026</p>
+          <p className="mt-2 px-1 text-xs text-mist">Version 2.1 · Updated 1 Jan 2027</p>
         </div>
       </aside>
     </>

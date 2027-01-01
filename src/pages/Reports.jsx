@@ -158,7 +158,7 @@ function fmt(c, v) {
 export default function Reports() {
   const { shop, has } = useApp();
   const toast = useToast();
-  const [code, setCode] = useState("summary");
+  const [code, setCode] = useState(() => { try { return new URLSearchParams(window.location.search).get("code") || "summary"; } catch { return "summary"; } });
   // Hub-style calendar with optional times (10:00 AM to 6:00 PM, or one day 9:00 AM to another day 10:00 PM).
   const [preset, setPreset] = useState("month");
   const [cf, setCf] = useState(monthStart());

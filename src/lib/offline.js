@@ -75,6 +75,7 @@ export function buildOfflineReceipt({ payload, cart, shop, gross, disc, total })
     tax_rate: shop?.tax_rate,
     sold_at: new Date().toISOString(),
     customer_name: payload.customer_name || null,
+    comment: payload.comment || null,
     items: payload.kind === "return" ? -items : items,
     gross,
     discount: disc || 0,

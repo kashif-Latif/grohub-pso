@@ -48,6 +48,7 @@ export async function myShops() {
   }
 }
 export const overview = () => rpc("pos_overview");
+export const dashboard = (branch) => rpc("pos_dashboard", { p_branch: branch });
 export const day = (branch, date = null) => rpc("pos_day", { p_branch: branch, p_date: date });
 export const report = (branch, from, to, fromTime, toTime) =>
   rpc("pos_report", { p_branch: branch, p_from: from, p_to: to, ...(fromTime || toTime ? { p_from_time: fromTime || null, p_to_time: toTime || null } : {}) });
@@ -223,6 +224,9 @@ export const expensesOfDay = (branch, date) =>
   );
 
 /* ---- day closing ---- */
+export const cashMoves = (branch, date = null) => rpc("pos_cash_moves_of", { p_branch: branch, p_date: date });
+export const cashMoveAdd = (p) => rpc("pos_cash_move_add", { p });
+export const cashMoveVoid = (id) => rpc("pos_cash_move_void", { p_id: id });
 export const closeDay = (branch, counted, note = null, notes = null) =>
   rpc("pos_close_day", { p_branch: branch, p_counted: counted, p_note: note, p_notes: notes });
 export const reopenDay = (branch, date) => rpc("pos_reopen_day", { p_branch: branch, p_date: date });

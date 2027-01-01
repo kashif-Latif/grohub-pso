@@ -23,6 +23,25 @@ const PAY_METHODS = [
 ];
 
 const DISCOUNT_REASONS = ["Round off", "Regular customer", "Small fault", "Sale offer"];
+// Nimbus "Sale Configuration": per-browser switches to hide parts of the sale screen.
+const UI_KEY = "grohub-pos-sale-ui";
+const UI_DEFAULT = { hideComment: false, hideAdjust: false, hideCode: false, deptFirst: false, hideTiles: false };
+const SHORTCUTS = [
+  ["Qty box, then Enter", "Type the quantity first, press Enter, then scan the item"],
+  ["+ (after a scan)", "Change the quantity of the item just scanned"],
+  ["F1", "All products list"],
+  ["F2", "Back to the quantity box"],
+  ["F7", "Payment screen (Enter saves)"],
+  ["F8", "Save on cash straight away"],
+  ["Alt + H", "Hold this bill"],
+  ["Alt + S", "Salesperson"],
+  ["Alt + C", "Customer"],
+  ["Alt + M", "Comment"],
+  ["Alt + A", "Bill adjustment (Rs or %)"],
+  ["Alt + P", "Print the last bill again"],
+  ["Esc", "Close the open window"],
+];
+const TILE_PAGE = 16;
 const RETURN_REASONS = ["Size change", "Faulty", "Colour change", "Other"];
 
 export default function Sale() {
@@ -86,7 +105,7 @@ export default function Sale() {
   const [spId, setSpId] = useState(() => { try { return localStorage.getItem(`${spKey}.sel`) || ""; } catch { return ""; } });
   const [discount, setDiscount] = useState("");
   const [reason, setReason] = useState("");
-  const [method, setMethod] = useState("cash");
+  const [methodSel, setMethod] = useState("cash");
   const [split, setSplit] = useState({ cash: "", card: "", jazzcash: "", credit: "" });
   const [received, setReceived] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,6 +115,34 @@ export default function Sale() {
   const scanRef = useRef(null);
   const [last, setLast] = useState(null); // article just added, highlighted on the bill
   const focusScan = () => scanRef.current?.focus();
+  // Quantity box before the scan box (Nimbus): type 3, Enter, scan -> 3 pieces. "+" after a scan edits that line.
+  const [qtyIn, setQtyIn] = useState("1");
+  const qtyRef = useRef(null);
+  const qtyVal = useRef(1);
+  const [qtyForLast, setQtyForLast] = useState(false);
+  const [comment, setComment] = useState("");
+  const commentRef = useRef(null);
+  const custRef = useRef(null);
+  // Held bills (Nimbus Hold): kept on this till until resumed.
+  const holdKey = `grohub-pos-held-${shop.branch_id}`;
+  const [held, setHeld] = useState(() => { try { return JSON.parse(localStorage.getItem(holdKey) || "[]"); } catch { return []; } });
+  const [heldOpen, setHeldOpen] = useState(false);
+  useEffect(() => { try { setHeld(JSON.parse(localStorage.getItem(holdKey) || "[]")); } catch { setHeld([]); } }, [holdKey]);
+  const saveHeld = (list) => { setHeld(list); try { localStorage.setItem(holdKey, JSON.stringify(list)); } catch { /* storage off */ } };
+  // Search Sales: find a saved bill to print again or to return items from it.
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQ, setFindQ] = useState("");
+  const [findRows, setFindRows] = useState(null);
+  const [payOpen, setPayOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [uiOpen, setUiOpen] = useState(false);
+  const [ui, setUi] = useState(() => { try { return { ...UI_DEFAULT, ...JSON.parse(localStorage.getItem(UI_KEY) || "{}") }; } catch { return UI_DEFAULT; } });
+  const setUiKey = (k, v) => setUi((u) => { const n = { ...u, [k]: v }; try { localStorage.setItem(UI_KEY, JSON.stringify(n)); } catch { /* storage off */ } return n; });
+  const [lastBill, setLastBill] = useState(null);
+  // Item tiles under the scan box: Departments / Items, like the Nimbus Master / Items tabs.
+  const [tileTab, setTileTab] = useState(() => (ui.deptFirst ? "depts" : "items"));
+  const [tileDept, setTileDept] = useState("");
+  const [tilePage, setTilePage] = useState(0);
 
   // F1 product grid — three filters (keyword · barcode · price), tap to add
   const [gridOpen, setGridOpen] = useState(false);
@@ -160,19 +207,34 @@ export default function Sale() {
 
   // Whenever a dialog closes, the cursor goes back to the scan box so the next scan is never lost.
   useEffect(() => {
-    if (gridOpen || receipt || preview) return;
+    if (gridOpen || receipt || preview || payOpen || heldOpen || findOpen || keysOpen || uiOpen) return;
     const t = setTimeout(() => scanRef.current?.focus(), 60);
     return () => clearTimeout(t);
-  }, [gridOpen, receipt, preview]);
+  }, [gridOpen, receipt, preview, payOpen, heldOpen, findOpen, keysOpen, uiOpen]);
 
   // Every time the product list opens it starts blank.
   useEffect(() => { if (gridOpen) return; setGridKw(""); setGridBc(""); setGridPrice(""); }, [gridOpen]);
 
-  // F1 opens/closes the product grid; Esc closes it.
+  // Keyboard like Nimbus: F1 products, F2 qty, F7 payment, F8 cash save, Alt+H/S/C/M/A/P, Esc closes.
+  const keyRef = useRef({});
+  keyRef.current = { submit, holdBill, lastBill };
   useEffect(() => {
+    const focus = (el) => { if (el) { el.focus(); el.select?.(); } };
     const onKey = (e) => {
       if (e.key === "F1") { e.preventDefault(); setGridOpen((v) => !v); }
-      else if (e.key === "Escape") setGridOpen(false);
+      else if (e.key === "F2") { e.preventDefault(); setQtyForLast(false); focus(qtyRef.current); }
+      else if (e.key === "F7") { e.preventDefault(); setPayOpen(true); }
+      else if (e.key === "F8") { e.preventDefault(); keyRef.current.submit({ method: "cash" }); }
+      else if (e.key === "Escape") { setGridOpen(false); setPayOpen(false); setKeysOpen(false); }
+      else if (e.altKey && !e.ctrlKey) {
+        const k = e.code;
+        if (k === "KeyH") { e.preventDefault(); keyRef.current.holdBill(); }
+        else if (k === "KeyS") { e.preventDefault(); document.getElementById("sp")?.focus(); }
+        else if (k === "KeyC") { e.preventDefault(); focus(custRef.current); }
+        else if (k === "KeyM") { e.preventDefault(); focus(commentRef.current); }
+        else if (k === "KeyA") { e.preventDefault(); focus(document.getElementById("bill-adjust")); }
+        else if (k === "KeyP") { e.preventDefault(); if (keyRef.current.lastBill) setPreview(keyRef.current.lastBill); }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -214,7 +276,11 @@ export default function Sale() {
   const gross = cart.reduce((t, l) => t + (l.qty > 0 ? l.p * l.qty : 0), 0);
   const refund = -returns.reduce((t, l) => t + amountOf(l), 0);
   const itemOff = cart.reduce((t, l) => t + lineDiscount(l), 0);
-  const disc = Math.min(Math.max(0, num(discount)), gross - itemOff); // adjustment on the whole bill
+  // Bill adjustment in rupees, or a percent when it ends with % (e.g. 10%).
+  const adjRaw = String(discount).trim();
+  const adjNum = num(adjRaw.replace(/[%,\s]/g, ""));
+  const adjPct = adjRaw.endsWith("%");
+  const disc = Math.min(Math.max(0, adjPct ? Math.round(((gross - itemOff) * adjNum) / 100) : adjNum), gross - itemOff); // adjustment on the whole bill
   // Never below cost: the catalog gives each item's lowest price (m) to logins without "Sell below cost price".
   const lowLines = cart.filter((l) => l.qty > 0 && l.m > 0 && l.p * l.qty - lineDiscount(l) < l.m * l.qty - 0.005);
   const costFloor = cart.reduce((t, l) => t + (l.qty > 0 && l.m > 0 ? l.m * l.qty : 0), 0);
@@ -224,13 +290,37 @@ export default function Sale() {
 
   function addProduct(p) {
     if (!p) return;
+    const q = qtyVal.current || 1;
     setLast({ id: p.id });
     // Scanned again, now or later: the quantity goes up on the line it already has.
     setCart((c) => {
       const i = c.findIndex((l) => l.id === p.id);
-      if (i >= 0) { const nc = [...c]; nc[i] = { ...nc[i], qty: nc[i].qty + 1 }; return nc; }
-      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), m: num(p.m), qty: 1 }];
+      if (i >= 0) { const nc = [...c]; nc[i] = { ...nc[i], qty: nc[i].qty + q }; return nc; }
+      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), m: num(p.m), qty: q }];
     });
+    if (q !== 1) { qtyVal.current = 1; setQtyIn("1"); }
+  }
+  function onQtyChange(v) {
+    const t = v.replace(/[^0-9-]/g, "").slice(0, 5);
+    setQtyIn(t);
+    const n = parseInt(t, 10);
+    if (!qtyForLast) qtyVal.current = Number.isFinite(n) && n !== 0 ? n : 1;
+  }
+  function onQtyEnter(e) {
+    e.preventDefault();
+    const n = parseInt(qtyIn, 10);
+    if (qtyForLast && last && Number.isFinite(n) && n !== 0) {
+      setLineQty(last.id, n);
+      setQtyForLast(false); qtyVal.current = 1; setQtyIn("1");
+    }
+    focusScan();
+  }
+  function editLastQty() {
+    if (!last) return;
+    const l = cart.find((x) => x.id === last.id);
+    setQtyForLast(true);
+    setQtyIn(String(l?.qty ?? 1));
+    setTimeout(() => { qtyRef.current?.focus(); qtyRef.current?.select(); }, 0);
   }
 
   function onEnter(e) {
@@ -284,7 +374,8 @@ export default function Sale() {
     toast({ type: "ok", text: `Added ${p.n}` });
   }
 
-  async function submit() {
+  async function submit(opts = {}) {
+    const method = opts.method || methodSel; // F8 saves on cash whatever is selected
     const fail = (text) => toast({ type: "error", text });
     if (!hasSale && !hasReturn) return fail("Scan at least one item");
     if (hasReturn) {
@@ -321,6 +412,7 @@ export default function Sale() {
       customer_name: customer.trim() || undefined,
       customer_phone: phone.trim() || undefined,
       customer_id: custObj?.id || undefined,
+      comment: comment.trim() || undefined,
       salesperson_id: spId ? Number(spId) : undefined,
       ...(toAccount && { refund_credit: true }),
       client_id: clientId.current,
@@ -336,6 +428,8 @@ export default function Sale() {
     try {
       const r = await pos.completeSale(payload, offlineReceipt);
       setReceipt(r);
+      setLastBill(r);
+      setPayOpen(false);
       if (r.id && r.fbr_mode && r.fbr_mode !== "off") {
         // The sale is already saved; only printing waits for the FBR number.
         setFbrBusy(true);
@@ -370,20 +464,147 @@ export default function Sale() {
     setRefInvoice("");
     setOldBill(false);
     setReturnReason("");
+    setComment("");
+    setQtyForLast(false); qtyVal.current = 1; setQtyIn("1");
     clientId.current = null;
     setMethod("cash");
     setTimeout(() => scanRef.current?.focus(), 50);
   }
 
+  /* ---- Hold / resume (kept on this till) ---- */
+  function snapshot() {
+    return { id: Date.now(), at: new Date().toISOString(), cart, customer, phone, custObj, spId, discount, reason, comment, method: methodSel, refInvoice, returnReason, total };
+  }
+  function holdBill() {
+    if (!cart.length) return toast({ type: "error", text: "Nothing to hold — scan an item first" });
+    saveHeld([snapshot(), ...held].slice(0, 30));
+    resetCart();
+    toast({ type: "ok", text: "Bill held. Open Held bills to bring it back." });
+  }
+  function resumeHeld(h) {
+    const rest = held.filter((x) => x.id !== h.id);
+    saveHeld(cart.length ? [snapshot(), ...rest].slice(0, 30) : rest);
+    setCart(h.cart || []); setLast(null);
+    setCustomer(h.customer || ""); setPhone(h.phone || ""); setCustObj(h.custObj || null);
+    if (h.spId) chooseSp(h.spId);
+    setDiscount(h.discount || ""); setReason(h.reason || ""); setComment(h.comment || "");
+    setMethod(h.method || "cash"); setRefInvoice(h.refInvoice || ""); setReturnReason(h.returnReason || "");
+    clientId.current = null;
+    setHeldOpen(false);
+    if (cart.length) toast({ type: "ok", text: "The bill you had open is now held" });
+  }
+
+  /* ---- Search Sales ---- */
+  async function findSales(q = findQ) {
+    setFindRows("loading");
+    try {
+      const d = new Date().toLocaleDateString("en-CA");
+      const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA");
+      const r = await pos.salesPage(shop.branch_id, { from: q.trim() ? "2000-01-01" : from, to: d, q: q.trim() || null }, 0, 60);
+      setFindRows(r?.rows || []);
+    } catch (e) { setFindRows([]); toast({ type: "error", text: e.message }); }
+  }
+  async function printBill(row) {
+    try { setPreview(await pos.receipt(row.id)); } catch (e) { toast({ type: "error", text: e.message }); }
+  }
+  async function returnFromBill(row) {
+    try {
+      const b = await pos.findBill(shop.branch_id, row.invoice_no);
+      if (!b || b.kind !== "sale") return toast({ type: "error", text: "Only sale bills can be returned" });
+      const lines = (b.lines || []).filter((l) => +l.qty > 0);
+      setCart((c) => {
+        const nc = c.filter((l) => l.qty > 0);
+        lines.forEach((l) => {
+          const p = products.find((x) => x.id === l.product_id);
+          nc.push({ id: l.product_id, b: l.barcode || p?.b, n: l.name || p?.n, p: num(l.price ?? p?.p), m: 0, qty: -Math.abs(+l.qty) });
+        });
+        return nc;
+      });
+      setRefInvoice(b.invoice_no);
+      setFindOpen(false);
+      toast({ type: "ok", text: `Bill ${b.invoice_no} items added as returns — remove any that are not coming back` });
+    } catch (e) { toast({ type: "error", text: e.message }); }
+  }
+  function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    } catch { /* not allowed here */ }
+  }
+
+  const depts = useMemo(() => {
+    const m = new Map();
+    products.forEach((p) => { const d = p.d || "No department"; m.set(d, (m.get(d) || 0) + 1); });
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [products]);
+  const tileAll = useMemo(() => (tileDept ? products.filter((p) => (p.d || "No department") === tileDept) : products), [products, tileDept]);
+  const tilePages = Math.max(1, Math.ceil(tileAll.length / TILE_PAGE));
+  const tiles = tileAll.slice(tilePage * TILE_PAGE, tilePage * TILE_PAGE + TILE_PAGE);
+
+  const payBlock = total < 0 ? (
+    <div className="space-y-2">
+      {canRefundCredit && (
+        <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <input type="checkbox" className="h-5 w-5" checked={refundCredit} onChange={(e) => setRefundCredit(e.target.checked)} />
+          This bill was on credit — take the refund off {original.customer_name || "the customer"}'s account
+        </label>
+      )}
+      <p className="text-base font-semibold text-ink">{toAccount ? `${rs(-total)} comes off the account (any part above the credit still owed on that bill is cash).` : `Give ${rs(-total)} cash back to the customer.`}</p>
+    </div>
+  ) : (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {PAY_METHODS.filter((m) => canCredit || m.key !== "credit").map((m) => (
+          <button key={m.key} type="button" onClick={() => setMethod(m.key)} className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${methodSel === m.key ? "bg-signal text-snow shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"}`}>{m.label}</button>
+        ))}
+      </div>
+      {methodSel === "cash" && (
+        <div>
+          <label className="label">Cash received</label>
+          <input className="field" inputMode="numeric" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={rs(total)} />
+          {num(received) > total && <p className="mt-1 text-sm font-semibold text-ok">Change {rs(num(received) - total)}</p>}
+        </div>
+      )}
+      {methodSel === "split" && (
+        <div className="grid grid-cols-2 gap-2">
+          {["cash", "card", "jazzcash", ...(canCredit ? ["credit"] : [])].map((k) => (
+            <div key={k}>
+              <label className="label capitalize">{k}</label>
+              <input className="field" inputMode="numeric" value={split[k]} onChange={(e) => setSplit((x) => ({ ...x, [k]: e.target.value }))} placeholder="0" />
+            </div>
+          ))}
+          <p className="col-span-2 text-sm text-mist">Entered {rs(num(split.cash) + num(split.card) + num(split.jazzcash) + num(split.credit))} of {rs(total)}</p>
+        </div>
+      )}
+    </>
+  );
+  const tool = "btn-quiet focus-ring h-10 px-3 text-sm";
+
   return (
     <>
-      <PageHead title="New sale" subtitle={`${shop.name} · scan, search, or press F1 for all products. Minus below 0 is a return.`} />
+      <PageHead title="Sale and return" subtitle={`${shop.name} · scan, search, or press F1 for all products. Minus below 0 is a return.`}>
+        <button onClick={() => setHeldOpen(true)} className={`${tool} relative`} title="Held bills">
+          <Icon name="ledger" className="h-4 w-4" /> Held bills
+          {held.length > 0 && <span className="rounded-full bg-signal px-1.5 text-xs font-bold text-snow">{held.length}</span>}
+        </button>
+        <button onClick={holdBill} className={tool} title="Hold this bill (Alt+H)"><Icon name="plus" className="h-4 w-4" /> Hold</button>
+        <button onClick={() => { setFindOpen(true); setFindQ(""); findSales(""); }} className={tool} title="Search saved sales"><Icon name="search" className="h-4 w-4" /> Search sales</button>
+        <button onClick={() => setKeysOpen(true)} className={tool} title="Shortcut keys" aria-label="Shortcut keys"><Icon name="info" className="h-4 w-4" /></button>
+        <button onClick={() => setUiOpen(true)} className={tool} title="Sale configuration" aria-label="Sale configuration"><Icon name="gear" className="h-4 w-4" /></button>
+        <button onClick={toggleFullscreen} className={`${tool} hidden sm:inline-flex`} title="Full screen" aria-label="Full screen"><Icon name="expand" className="h-4 w-4" /></button>
+      </PageHead>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:grid-rows-[auto_1fr]">
         {/* Left: one scan+search bar */}
         <div className="space-y-4">
           <Card>
             <form onSubmit={onEnter} className="flex gap-2">
+              <label className={`relative w-[58px] shrink-0 sm:w-[74px] ${qtyForLast ? "ring-2 ring-signal rounded-control" : ""}`} title="Quantity (F2). Type it before scanning, or press + after a scan to change that item.">
+                <span className="pointer-events-none absolute left-2.5 top-1.5 text-[10px] font-bold uppercase tracking-wide text-mist">{qtyForLast ? "Change" : "Qty"}</span>
+                <input ref={qtyRef} aria-label="Quantity" className="field h-14 px-2.5 pt-4 text-center text-lg font-extrabold" inputMode="numeric" value={qtyIn}
+                  onFocus={(e) => e.target.select()} onChange={(e) => onQtyChange(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") onQtyEnter(e); else if (e.key === "Escape") { setQtyForLast(false); qtyVal.current = 1; setQtyIn("1"); focusScan(); } }} />
+              </label>
               <div className="relative min-w-0 flex-1">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mist">
                   <Icon name="barcode" className="h-7 w-7" />
@@ -392,9 +613,10 @@ export default function Sale() {
                   ref={scanRef}
                   autoFocus
                   className="field h-14 pl-12 text-lg"
-                  placeholder="Scan barcode or type a name — e.g. nail polish"
+                  placeholder="Scan barcode or type a name"
                   value={term}
                   onChange={(e) => setTerm(e.target.value)}
+                  onKeyDown={(e) => { if ((e.key === "+" || e.code === "NumpadAdd") && !term.trim() && last) { e.preventDefault(); editLastQty(); } }}
                 />
               </div>
               <button
@@ -407,7 +629,7 @@ export default function Sale() {
                 <span className="hidden sm:inline">Products</span>
                 <kbd className="ml-1 hidden rounded bg-paper px-1.5 py-0.5 text-xs font-bold text-mist sm:inline">F1</kbd>
               </button>
-              <button className="btn-primary focus-ring h-14 px-4 text-lg sm:px-6" type="submit">Add</button>
+              <button className="btn-primary focus-ring h-14 px-3 text-lg sm:px-6" type="submit">Add</button>
             </form>
 
             {catState === "empty" && (
@@ -419,6 +641,46 @@ export default function Sale() {
               <Spinner label="Loading products" />
             ) : term.trim() && results.length === 0 ? (
               <p className="py-6 text-center text-sm text-mist">No matching item. Press F1 to browse all products.</p>
+            ) : !term.trim() && !ui.hideTiles && products.length > 0 ? (
+              <div className="mt-3">
+                <div className="mb-2 flex min-w-0 items-center gap-1 border-b border-line">
+                  {[["depts", "Departments"], ["items", tileDept ? tileDept : "Items"]].map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => { setTileTab(k); if (k === "depts") setTileDept(""); setTilePage(0); }}
+                      className={`-mb-px max-w-[60%] truncate border-b-2 px-3 py-2 text-sm font-bold focus-ring ${tileTab === k ? "border-signal text-signal" : "border-transparent text-mist hover:text-ink"}`}>{l}</button>
+                  ))}
+                  {tileTab === "items" && (
+                    <span className="ml-auto flex items-center gap-1 text-xs text-mist">
+                      <button type="button" disabled={tilePage === 0} onClick={() => setTilePage((p) => p - 1)} className="focus-ring rounded px-2 py-1 font-bold hover:bg-paper disabled:opacity-30" aria-label="Previous page">«</button>
+                      <span className="tnum"><span className="hidden sm:inline">{qty(tileAll.length)} items · </span>{tilePage + 1}/{tilePages}</span>
+                      <button type="button" disabled={tilePage >= tilePages - 1} onClick={() => setTilePage((p) => p + 1)} className="focus-ring rounded px-2 py-1 font-bold hover:bg-paper disabled:opacity-30" aria-label="Next page">»</button>
+                    </span>
+                  )}
+                </div>
+                {tileTab === "depts" ? (
+                  <div className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                    {depts.map(([d, n]) => (
+                      <button key={d} type="button" onClick={() => { setTileDept(d); setTileTab("items"); setTilePage(0); }}
+                        className="mirror lift press rounded-control border border-line bg-white px-3 py-2.5 text-left focus-ring hover:border-signal/50">
+                        <span className="block truncate text-sm font-bold text-ink">{d}</span>
+                        <span className="text-xs text-mist">{qty(n)} items</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div key={`${tileDept}-${tilePage}`} className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                    {tiles.map((p) => (
+                      <button key={p.id} type="button" onClick={() => pick(p)}
+                        className="mirror lift press flex min-h-[72px] flex-col justify-between rounded-control border border-line bg-white px-2.5 py-2 text-left focus-ring hover:border-signal/50">
+                        <span className="line-clamp-2 text-xs font-bold leading-tight text-ink">{p.n}</span>
+                        <span className="mt-1 flex items-end justify-between gap-1">
+                          {!ui.hideCode && <span className="truncate text-[11px] text-danger/80">{p.b}</span>}
+                          <span className="ml-auto shrink-0 text-xs font-extrabold text-signal">{rs(p.p)}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {results.map((p) => (
@@ -443,9 +705,9 @@ export default function Sale() {
         <div className="lg:sticky lg:top-20 lg:row-span-2 lg:self-start">
           <Card className="flex flex-col overflow-hidden !p-0 lg:h-[calc(100vh-184px)] lg:min-h-[440px]">
             <LiveBill shop={shop} cart={cart} last={last} amountOf={amountOf} gross={gross} disc={disc} refund={refund} total={total}
-              adjust={discount} onAdjust={(v) => setDiscount(num(v) > 0 ? v : "")} onRound={round} onDiscount={setLineDiscount} onPrice={(id, v) => { setLinePrice(id, v); if (String(v).trim() && !reason.trim()) setReason("Price changed on bill"); }}
+              adjust={discount} onAdjust={(v) => setDiscount(num(String(v).replace(/[%,\s]/g, "")) > 0 ? String(v).trim() : "")} onRound={round} onDiscount={setLineDiscount} onPrice={(id, v) => { setLinePrice(id, v); if (String(v).trim() && !reason.trim()) setReason("Price changed on bill"); }}
               onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} canDiscount={canDisc} canReturn={canReturn}
-              lowIds={new Set(lowLines.map((l) => l.id))} />
+              lowIds={new Set(lowLines.map((l) => l.id))} hideAdjust={ui.hideAdjust} adjustPct={adjPct ? disc : null} />
             <div className="p-4 pt-3 [@media(max-height:760px)]:lg:pb-3 [@media(max-height:760px)]:lg:pt-1.5">
               {belowCost && (
                 <p role="alert" className="mb-2 rounded-control bg-danger/10 px-3 py-2 text-sm font-bold text-danger">
@@ -453,8 +715,12 @@ export default function Sale() {
                 </p>
               )}
               <button onClick={submit} disabled={busy || belowCost || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold disabled:opacity-50 [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-snow hover:brightness-110" : "btn-primary"}`}>
-                {busy ? "Saving…" : total < 0 && toAccount ? `Refund ${rs(-total)} to account` : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
+                {busy ? "Saving…" : total < 0 && toAccount ? `Refund ${rs(-total)} to account` : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === methodSel).label}`}
               </button>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setPayOpen(true)} disabled={!hasSale && !hasReturn} className="btn-quiet focus-ring h-10 text-sm disabled:opacity-40">Payment <kbd className="rounded bg-paper px-1 text-xs text-mist">F7</kbd></button>
+                <button type="button" onClick={() => submit({ method: "cash" })} disabled={busy || belowCost || (!hasSale && !hasReturn)} className="btn-quiet focus-ring h-10 text-sm disabled:opacity-40">Cash save <kbd className="rounded bg-paper px-1 text-xs text-mist">F8</kbd></button>
+              </div>
             </div>
           </Card>
         </div>
@@ -499,7 +765,7 @@ export default function Sale() {
             <div className="relative">
               <label className="label">Customer</label>
               <div className="flex gap-2">
-                <input className="field" value={customer} placeholder={method === "credit" ? "Pick or type name / phone (required for credit)" : "Optional — pick from the list or type name / phone"}
+                <input ref={custRef} className="field" value={customer} placeholder={methodSel === "credit" ? "Pick or type name / phone (required for credit)" : "Optional — pick from the list or type name / phone"}
                   role="combobox" aria-expanded={custList.length > 0} aria-label="Customer"
                   onFocus={openCustomers} onBlur={() => setTimeout(() => setCustOpen(false), 200)}
                   onKeyDown={(e) => { if (e.key === "Escape") setCustOpen(false); if (e.key === "Enter" && custList.length === 1) { e.preventDefault(); pickCustomer(custList[0]); } }}
@@ -528,7 +794,7 @@ export default function Sale() {
               {custObj ? (
                 <p className="mt-1 text-sm text-mist">Account balance <b className={`tnum ${num(custObj.balance) > 0 ? "text-danger" : "text-ink"}`}>{rs(custObj.balance)}</b>
                   {custObj.credit_limit ? ` · limit ${rs(custObj.credit_limit)}` : ""}{custObj.phone ? ` · ${custObj.phone}` : ""}</p>
-              ) : customer.trim() && (method === "credit" || method === "split") ? (
+              ) : customer.trim() && (methodSel === "credit" || methodSel === "split") ? (
                 <input className="field mt-2" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone — a new credit account is opened" />
               ) : null}
             </div>
@@ -544,45 +810,112 @@ export default function Sale() {
               </div>
             )}
 
-            {total < 0 ? (
-              <div className="space-y-2">
-                {canRefundCredit && (
-                  <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    <input type="checkbox" className="h-5 w-5" checked={refundCredit} onChange={(e) => setRefundCredit(e.target.checked)} />
-                    This bill was on credit — take the refund off {original.customer_name || "the customer"}'s account
-                  </label>
-                )}
-                <p className="text-base font-semibold text-ink">{toAccount ? `${rs(-total)} comes off the account (any part above the credit still owed on that bill is cash).` : `Give ${rs(-total)} cash back to the customer.`}</p>
+            {!ui.hideComment && (
+              <div>
+                <label className="label" htmlFor="bill-comment">Comment <span className="font-normal text-mist">(optional, printed on the bill)</span></label>
+                <input id="bill-comment" ref={commentRef} className="field" maxLength={300} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. alteration on Friday" />
               </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  {PAY_METHODS.filter((m) => canCredit || m.key !== "credit").map((m) => (
-                    <button key={m.key} onClick={() => { setMethod(m.key); focusScan(); }} className={`h-12 rounded-control px-4 text-base font-bold focus-ring ${method === m.key ? "bg-signal text-snow shadow-[0_6px_16px_-8px_rgba(217,72,15,.7)]" : "border border-line bg-white text-ink hover:bg-paper"}`}>{m.label}</button>
-                  ))}
-                </div>
-                {method === "cash" && (
-                  <div>
-                    <label className="label">Cash received</label>
-                    <input className="field" inputMode="numeric" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={rs(total)} />
-                    {num(received) > total && <p className="mt-1 text-sm font-semibold text-ok">Change {rs(num(received) - total)}</p>}
-                  </div>
-                )}
-                {method === "split" && (
-                  <div className="grid grid-cols-2 gap-2">
-                    {["cash", "card", "jazzcash", ...(canCredit ? ["credit"] : [])].map((k) => (
-                      <div key={k}>
-                        <label className="label capitalize">{k}</label>
-                        <input className="field" inputMode="numeric" value={split[k]} onChange={(e) => setSplit((s) => ({ ...s, [k]: e.target.value }))} placeholder="0" />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
             )}
+            {payBlock}
         </Card>
         </div>
       </div>
+
+      {/* Payment (F7): all payment types in one window; Enter saves */}
+      <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Payment"
+        footer={
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setPayOpen(false)} className="btn-quiet focus-ring flex-1">Back</button>
+            <button type="submit" form="pay-form" autoFocus disabled={busy || belowCost || (!hasSale && !hasReturn)} className="btn-primary focus-ring flex-1">{busy ? "Saving…" : `Save ${rs(Math.abs(total))} (Enter)`}</button>
+          </div>
+        }>
+        <form id="pay-form" onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-3">
+          <div className="flex items-baseline justify-between rounded-control bg-paper px-4 py-3">
+            <span className="text-sm font-semibold text-mist">{total < 0 ? "Give back" : "Net total"}</span>
+            <span className={`text-3xl font-extrabold tnum ${total < 0 ? "text-danger" : "text-ink"}`}>{rs(Math.abs(total))}</span>
+          </div>
+          {payBlock}
+          <button type="submit" className="sr-only">Save</button>
+        </form>
+      </Modal>
+
+      {/* Held bills */}
+      <Modal open={heldOpen} onClose={() => setHeldOpen(false)} title={`Held bills (${held.length})`}>
+        {held.length === 0 ? (
+          <p className="py-6 text-center text-sm text-mist">No held bills on this till. Press Hold (Alt+H) to park a bill and serve the next customer.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {held.map((h) => (
+              <li key={h.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-ink">{h.customer || "Walk-in"} · {rs(h.total)}</p>
+                  <p className="truncate text-xs text-mist">{new Date(h.at).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit" })} · {(h.cart || []).length} items · {(h.cart || []).slice(0, 3).map((l) => l.n).join(", ")}</p>
+                </div>
+                <button onClick={() => resumeHeld(h)} className="btn-primary focus-ring h-9 px-3 text-sm">Open</button>
+                <button onClick={() => saveHeld(held.filter((x) => x.id !== h.id))} className="btn-quiet focus-ring h-9 px-2 text-danger" aria-label="Delete held bill"><Icon name="trash" className="h-4 w-4" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+
+      {/* Search Sales */}
+      <Modal open={findOpen} onClose={() => setFindOpen(false)} title="Search sales" wide>
+        <form onSubmit={(e) => { e.preventDefault(); findSales(); }} className="mb-3 flex gap-2">
+          <input autoFocus className="field" value={findQ} onChange={(e) => setFindQ(e.target.value)} placeholder="Bill number, customer or phone — empty shows the last 7 days" />
+          <button className="btn-primary focus-ring px-4" type="submit"><Icon name="search" className="h-4 w-4" /> Search</button>
+        </form>
+        {findRows === "loading" ? <Spinner label="Searching" /> : !findRows || findRows.length === 0 ? (
+          <p className="py-6 text-center text-sm text-mist">{findRows ? "No bill found." : ""}</p>
+        ) : (
+          <div className="max-h-[56vh] overflow-auto rounded-control border border-line">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-paper text-left text-xs uppercase tracking-wide text-mist">
+                <tr><th className="px-3 py-2">Bill</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Customer</th><th className="px-3 py-2 text-right">Net</th><th className="px-3 py-2" /></tr>
+              </thead>
+              <tbody>
+                {findRows.map((r) => (
+                  <tr key={r.id} className="border-t border-line/70">
+                    <td className="px-3 py-2 font-semibold text-ink">{r.invoice_no}{r.kind !== "sale" && <span className="ml-1 text-xs text-danger">{r.kind}</span>}</td>
+                    <td className="px-3 py-2 text-mist">{longDate(r.sale_date)}</td>
+                    <td className="max-w-[160px] truncate px-3 py-2 text-ink">{r.customer_name || "—"}</td>
+                    <td className="px-3 py-2 text-right font-bold tnum text-ink">{rs(r.net)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      <button onClick={() => printBill(r)} className="btn-quiet focus-ring h-8 px-2 text-xs"><Icon name="print" className="h-3.5 w-3.5" /> Print</button>
+                      {r.kind === "sale" && canReturn && <button onClick={() => returnFromBill(r)} className="btn-quiet focus-ring ml-1 h-8 px-2 text-xs text-danger"><Icon name="return" className="h-3.5 w-3.5" /> Return</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Modal>
+
+      {/* Shortcut keys */}
+      <Modal open={keysOpen} onClose={() => setKeysOpen(false)} title="Shortcut keys">
+        <ul className="divide-y divide-line">
+          {SHORTCUTS.map(([k, d]) => (
+            <li key={k} className="flex items-center justify-between gap-3 py-2">
+              <kbd className="shrink-0 rounded-lg border border-line bg-paper px-2 py-1 text-xs font-bold text-ink">{k}</kbd>
+              <span className="text-right text-sm text-ink">{d}</span>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+
+      {/* Sale configuration (this browser only) */}
+      <Modal open={uiOpen} onClose={() => setUiOpen(false)} title="Sale configuration"
+        footer={<div className="flex gap-2"><button onClick={() => { setUi(UI_DEFAULT); try { localStorage.removeItem(UI_KEY); } catch { /* storage off */ } }} className="btn-quiet focus-ring flex-1">Reset</button><button onClick={() => setUiOpen(false)} className="btn-primary focus-ring flex-1">Done</button></div>}>
+        <p className="mb-3 text-sm text-mist">These switches are saved on this till only.</p>
+        <div className="space-y-2">
+          {[["hideComment", "Hide comment box"], ["hideAdjust", "Hide bill adjustment"], ["hideCode", "Hide item code on tiles"], ["hideTiles", "Hide item tiles"], ["deptFirst", "Open Departments tab first"]].map(([k, l]) => (
+            <label key={k} className="flex items-center gap-3 rounded-control border border-line px-3 py-2.5 text-base text-ink">
+              <input type="checkbox" className="h-5 w-5" checked={!!ui[k]} onChange={(e) => setUiKey(k, e.target.checked)} /> {l}
+            </label>
+          ))}
+        </div>
+      </Modal>
 
       {/* F1 product grid — barcode · description · price, tap to add */}
       <Modal

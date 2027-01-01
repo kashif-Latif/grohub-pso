@@ -31,7 +31,7 @@ function MiniBox({ value, label, className, onCommit, onScan, onDone, ...rest })
 
 /** The bill as it builds up while the cashier scans. One line per article, in the order first scanned.
  *  A plus quantity is a sale, a minus quantity is a return. `amountOf` gives a line's signed amount. */
-export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onPrice, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true, lowIds = null }) {
+export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onPrice, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true, lowIds = null, hideAdjust = false, adjustPct = null }) {
   const lastRow = useRef(null);
   const [discFor, setDiscFor] = useState(null); // line whose discount box is open
   const [priceFor, setPriceFor] = useState(null); // line whose sale-price box is open
@@ -118,13 +118,14 @@ export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refu
         <div className="flex justify-between text-mist"><span>Items</span><span className="tnum">{sold}{back > 0 && ` sold, ${back} returned`}</span></div>
         {(disc > 0 || itemOff > 0 || (back > 0 && sold > 0)) && <div className="flex justify-between text-mist"><span>Sub-total</span><span className="tnum">{rs(gross)}</span></div>}
         {itemOff > 0 && <div className="flex justify-between text-mist"><span>Item discount</span><span className="tnum">- {rs(itemOff)}</span></div>}
-        {sold > 0 && canDiscount && (
+        {sold > 0 && canDiscount && !hideAdjust && (
           <div className="flex items-center justify-between gap-2 text-mist">
             <span>Bill adjustment</span>
             <span className="flex items-center gap-1.5">
               <button onClick={() => { onRound(); onDone(); }} className="focus-ring h-8 rounded-lg border border-line bg-white px-2 text-xs font-bold text-ink hover:bg-paper" title="Drop the total to the nearest 10">Round</button>
               <span className="font-semibold">-</span>
-              <MiniBox label="Bill adjustment" className="h-8 w-20 px-2 text-right text-base font-bold text-ink" placeholder="0" value={adjust} onCommit={onAdjust} onScan={onScan} onDone={onDone} />
+              <MiniBox id="bill-adjust" label="Bill adjustment in rupees or percent" title="Rupees (e.g. 200) or percent (e.g. 10%)" inputMode="text" className="h-8 w-20 px-2 text-right text-base font-bold text-ink" placeholder="Rs / %" value={adjust} onCommit={onAdjust} onScan={onScan} onDone={onDone} />
+              {adjustPct != null && <span className="text-xs font-semibold tnum text-ink">= {rs(adjustPct)}</span>}
             </span>
           </div>
         )}
