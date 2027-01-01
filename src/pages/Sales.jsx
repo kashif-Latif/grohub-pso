@@ -17,6 +17,7 @@ import { searchProducts } from "../lib/search";
 import { exportXlsx, exportPdf } from "../lib/exportFile";
 import DateRangeCalendar, { rangeDates, clock } from "../components/DateRangeCalendar";
 import { salesPng } from "../lib/reportPng";
+import CustomerAccount from "../components/CustomerAccount";
 
 function payLabel(s) {
   const n = [+s.paid_cash && "Cash", +s.paid_card && "Card", +s.paid_jazzcash && "JazzCash", +s.paid_credit && "Credit"].filter(Boolean);
@@ -68,6 +69,7 @@ export default function Sales() {
   const [preview, setPreview] = useState(null);
   const [editing, setEditing] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [custOpen, setCustOpen] = useState(false);
 
   async function fbrAction(fn) {
     setFbrBusy(true);
@@ -115,7 +117,13 @@ export default function Sales() {
 
   return (
     <>
+      <CustomerAccount open={custOpen} onClose={() => setCustOpen(false)} shop={shop} has={has} toast={toast} />
       <PageHead title="Shop sales" subtitle={shop.name}>
+        {has("customers.view") && (
+          <button type="button" onClick={() => setCustOpen(true)} className="btn-quiet focus-ring h-10 px-3 text-sm font-semibold" title="Customer accounts (udhaar): money received, goods on credit, cash given">
+            <Icon name="user" className="h-4 w-4" /> Customers
+          </button>
+        )}
         {has("sales.export") && (
           <div className="flex gap-1.5">
             <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />

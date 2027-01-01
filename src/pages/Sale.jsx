@@ -77,6 +77,8 @@ export default function Sale() {
   const [phone, setPhone] = useState("");
   const [custObj, setCustObj] = useState(null); // a picked credit account
   const [custHits, setCustHits] = useState([]);
+  const [custAll, setCustAll] = useState(null); // every account of the shop, loaded the first time the list opens
+  const [custOpen, setCustOpen] = useState(false);
   const [refundCredit, setRefundCredit] = useState(true);
   // Salesperson: remembered per shop on this till, list kept for offline use.
   const spKey = `pos.sp.${shop.branch_id}`;
@@ -135,7 +137,26 @@ export default function Sale() {
     setCustomer(c.name);
     setPhone(c.phone || "");
     setCustHits([]);
+    setCustOpen(false);
   }
+  function openCustomers() {
+    setCustOpen(true);
+    if (custAll === null && navigator.onLine) {
+      setCustAll([]);
+      pos.customers(shop.branch_id, null, 2000).then((r) => setCustAll(r || [])).catch(() => setCustAll(null));
+    }
+  }
+  useEffect(() => { setCustAll(null); }, [shop.branch_id]);
+  // The dropdown: accounts matching what is typed (name or phone), people who owe money first.
+  const custList = useMemo(() => {
+    if (!custOpen || custObj) return [];
+    const t = customer.trim().toLowerCase();
+    const all = custAll || [];
+    const mine = t ? all.filter((c) => (c.name || "").toLowerCase().includes(t) || (c.phone || "").includes(t)) : all;
+    const seen = new Set(mine.map((c) => c.id));
+    return [...mine, ...custHits.filter((c) => !seen.has(c.id))]
+      .sort((a, b) => num(b.balance) - num(a.balance) || (a.name || "").localeCompare(b.name || "")).slice(0, 60);
+  }, [custOpen, custObj, customer, custAll, custHits]);
 
   // Whenever a dialog closes, the cursor goes back to the scan box so the next scan is never lost.
   useEffect(() => {
@@ -194,6 +215,11 @@ export default function Sale() {
   const refund = -returns.reduce((t, l) => t + amountOf(l), 0);
   const itemOff = cart.reduce((t, l) => t + lineDiscount(l), 0);
   const disc = Math.min(Math.max(0, num(discount)), gross - itemOff); // adjustment on the whole bill
+  // Never below cost: the catalog gives each item's lowest price (m) to logins without "Sell below cost price".
+  const lowLines = cart.filter((l) => l.qty > 0 && l.m > 0 && l.p * l.qty - lineDiscount(l) < l.m * l.qty - 0.005);
+  const costFloor = cart.reduce((t, l) => t + (l.qty > 0 && l.m > 0 ? l.m * l.qty : 0), 0);
+  const billLow = !lowLines.length && disc > 0 && costFloor > 0 && gross - itemOff - disc < costFloor - 0.5;
+  const belowCost = lowLines.length > 0 || billLow;
   const total = gross - itemOff - disc - refund; // below zero: money goes back to the customer
 
   function addProduct(p) {
@@ -203,7 +229,7 @@ export default function Sale() {
     setCart((c) => {
       const i = c.findIndex((l) => l.id === p.id);
       if (i >= 0) { const nc = [...c]; nc[i] = { ...nc[i], qty: nc[i].qty + 1 }; return nc; }
-      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), qty: 1 }];
+      return [...c, { id: p.id, b: p.b, n: p.n, p: num(p.p), m: num(p.m), qty: 1 }];
     });
   }
 
@@ -270,6 +296,8 @@ export default function Sale() {
       if (wrong) return fail(`${wrong.n} is not on bill ${original.invoice_no}`);
       if (!returnReason.trim()) return fail("Choose the reason for the return");
     }
+    if (lowLines.length) return fail(`Below cost price: ${lowLines.map((l) => l.n).join(", ")}. Give less discount, or ask the manager.`);
+    if (billLow) return fail("This bill is below the cost price of its items. Give less discount, or ask the manager.");
     if (disc + itemOff > 0 && !reason.trim()) return fail("Write the reason for the discount");
     const credit = total > 0 && (method === "credit" || (method === "split" && num(split.credit) > 0));
     if (credit && !customer.trim()) return fail("Credit needs the customer — pick one or type the name and phone");
@@ -335,6 +363,7 @@ export default function Sale() {
     setPhone("");
     setCustObj(null);
     setCustHits([]);
+    setCustOpen(false);
     setRefundCredit(true);
     setReceived("");
     setSplit({ cash: "", card: "", jazzcash: "", credit: "" });
@@ -415,9 +444,15 @@ export default function Sale() {
           <Card className="flex flex-col overflow-hidden !p-0 lg:h-[calc(100vh-184px)] lg:min-h-[440px]">
             <LiveBill shop={shop} cart={cart} last={last} amountOf={amountOf} gross={gross} disc={disc} refund={refund} total={total}
               adjust={discount} onAdjust={(v) => setDiscount(num(v) > 0 ? v : "")} onRound={round} onDiscount={setLineDiscount} onPrice={(id, v) => { setLinePrice(id, v); if (String(v).trim() && !reason.trim()) setReason("Price changed on bill"); }}
-              onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} canDiscount={canDisc} canReturn={canReturn} />
+              onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} canDiscount={canDisc} canReturn={canReturn}
+              lowIds={new Set(lowLines.map((l) => l.id))} />
             <div className="p-4 pt-3 [@media(max-height:760px)]:lg:pb-3 [@media(max-height:760px)]:lg:pt-1.5">
-              <button onClick={submit} disabled={busy || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-snow hover:brightness-110" : "btn-primary"}`}>
+              {belowCost && (
+                <p role="alert" className="mb-2 rounded-control bg-danger/10 px-3 py-2 text-sm font-bold text-danger">
+                  {lowLines.length ? `Below cost price: ${lowLines.map((l) => l.n).join(", ")}.` : "This bill is below the cost price of its items."} The bill can't be saved or printed — give less discount, or ask the manager.
+                </p>
+              )}
+              <button onClick={submit} disabled={busy || belowCost || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold disabled:opacity-50 [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-snow hover:brightness-110" : "btn-primary"}`}>
                 {busy ? "Saving…" : total < 0 && toAccount ? `Refund ${rs(-total)} to account` : total < 0 ? `Give back ${rs(-total)}` : hasReturn && total === 0 ? "Save exchange" : `Charge ${rs(total)} · ${PAY_METHODS.find((m) => m.key === method).label}`}
               </button>
             </div>
@@ -464,17 +499,25 @@ export default function Sale() {
             <div className="relative">
               <label className="label">Customer</label>
               <div className="flex gap-2">
-                <input className="field" value={customer} placeholder={method === "credit" ? "Name or phone (required for credit)" : "Optional — name or phone"}
-                  onChange={(e) => { setCustomer(e.target.value); if (custObj) { setCustObj(null); setPhone(""); } }} />
+                <input className="field" value={customer} placeholder={method === "credit" ? "Pick or type name / phone (required for credit)" : "Optional — pick from the list or type name / phone"}
+                  role="combobox" aria-expanded={custList.length > 0} aria-label="Customer"
+                  onFocus={openCustomers} onBlur={() => setTimeout(() => setCustOpen(false), 200)}
+                  onKeyDown={(e) => { if (e.key === "Escape") setCustOpen(false); if (e.key === "Enter" && custList.length === 1) { e.preventDefault(); pickCustomer(custList[0]); } }}
+                  onChange={(e) => { setCustomer(e.target.value); setCustOpen(true); if (custObj) { setCustObj(null); setPhone(""); } }} />
+                {!custObj && (
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => (custOpen ? setCustOpen(false) : openCustomers())}
+                    className="btn-quiet focus-ring px-3" aria-label="Show all customers" title="All customers"><Icon name="chevron" className="h-4 w-4" /></button>
+                )}
                 {(custObj || customer) && (
                   <button type="button" onClick={() => { setCustomer(""); setCustObj(null); setPhone(""); focusScan(); }} className="btn-quiet focus-ring px-3" aria-label="Clear customer"><Icon name="trash" className="h-4 w-4" /></button>
                 )}
               </div>
-              {custHits.length > 0 && (
-                <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-control border border-line bg-white shadow-card">
-                  {custHits.map((c) => (
+              {custOpen && !custObj && custAll !== null && (custAll.length > 0 || customer.trim().length >= 2) && (
+                <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-control border border-line bg-white shadow-card">
+                  {custList.length === 0 && <li className="px-3 py-2 text-sm text-mist">{custAll.length ? "No customer matches — a new one is saved with this bill" : "Loading customers…"}</li>}
+                  {custList.map((c) => (
                     <li key={c.id}>
-                      <button type="button" onClick={() => pickCustomer(c)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-paper">
+                      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickCustomer(c)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-paper">
                         <span className="min-w-0"><span className="block truncate font-semibold text-ink">{c.name}</span><span className="text-xs text-mist">{c.phone || "no phone"}</span></span>
                         <span className={`shrink-0 text-sm font-bold tnum ${num(c.balance) > 0 ? "text-danger" : "text-mist"}`}>{rs(c.balance)}</span>
                       </button>

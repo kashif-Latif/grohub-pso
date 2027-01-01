@@ -25,6 +25,9 @@ export default function Receive() {
   const [sup, setSup] = useState(null);
   const [paid, setPaid] = useState("");
   const [paidMethod, setPaidMethod] = useState("cash");
+  // How the supplier is paid for this GRN: credit (added to his account), cash now from the drawer
+  // (the whole GRN; it shows in Expenses and leaves today's cash), or a part payment.
+  const [payMode, setPayMode] = useState("credit");
   const [invoiceRef, setInvoiceRef] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,25 +37,28 @@ export default function Receive() {
 
   async function postGrn() {
     if (lines.length === 0) return toast({ type: "error", text: "Add at least one item" });
-    if (num(paid) > 0 && !sup) return toast({ type: "error", text: "Choose the supplier from the list to record a payment" });
+    if ((num(paid) > 0 || payMode === "cash") && !sup) return toast({ type: "error", text: "Choose the supplier from the list to record a payment" });
+    if (payMode === "part" && !(num(paid) > 0)) return toast({ type: "error", text: "Enter the amount paid now" });
     setBusy(true);
     try {
       const r = await pos.postGrn({
         branch_id: shop.branch_id,
         supplier_id: sup?.id || undefined,
         supplier: sup ? undefined : supplier.trim() || undefined,
-        paid_amount: num(paid) > 0 ? num(paid) : undefined,
-        paid_method: num(paid) > 0 ? paidMethod : undefined,
+        pay_mode: sup ? payMode : undefined,
+        paid_amount: payMode === "part" && num(paid) > 0 ? num(paid) : undefined,
+        paid_method: payMode === "cash" ? "cash" : payMode === "part" && num(paid) > 0 ? paidMethod : undefined,
         invoice_ref: invoiceRef.trim() || undefined,
         note: note.trim() || undefined,
         lines: lines.map((l) => ({ product_id: l.id, qty: l.qty, cost_price: l.cost === "" ? undefined : num(l.cost), retail_price: l.retail === "" ? undefined : num(l.retail) })),
       });
-      toast({ type: "ok", text: `${r.grn_no} · ${qty(r.total_qty)} pieces in${r.supplier ? ` · ${r.supplier} balance ${rs(r.balance)}` : ""}` });
+      toast({ type: "ok", text: `${r.grn_no} · ${qty(r.total_qty)} pieces · ${rs(r.total_cost)}${num(r.paid) > 0 ? ` · paid ${rs(r.paid)}` : ""}${r.supplier ? ` · shop now owes ${r.supplier} ${rs(r.balance)}` : ""}` });
       setLastGrn({ no: r.grn_no, lines: lines.map((l) => ({ id: l.id, b: l.b, n: l.n, p: l.retail === "" || l.retail == null ? l.p : num(l.retail), qty: l.qty })) });
       setLines([]);
       setSupplier("");
       setSup(null);
       setPaid("");
+      setPayMode("credit");
       sups.reload();
       setInvoiceRef("");
       setNote("");
@@ -141,17 +147,29 @@ export default function Receive() {
               {cat.loading ? <Spinner /> : <LineBuilder products={cat.data || []} lines={lines} setLines={setLines} variant="grn" />}
               <input className="field mt-3" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
               {sup && (
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <input className="field" inputMode="numeric" placeholder="Paid now (Rs, optional)" value={paid} onChange={(e) => setPaid(e.target.value)} />
-                  <select className="field" value={paidMethod} onChange={(e) => setPaidMethod(e.target.value)}>
-                    <option value="cash">Cash (from drawer)</option>
-                    <option value="bank">Bank transfer</option>
-                    <option value="cheque">Cheque</option>
-                    <option value="jazzcash">JazzCash</option>
-                  </select>
+                <div className="mt-3 space-y-2">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[["credit", "Credit"], ["cash", "Cash"], ["part", "Part payment"]].map(([k, l]) => (
+                      <button key={k} type="button" onClick={() => setPayMode(k)} aria-pressed={payMode === k}
+                        className={`h-11 rounded-control text-sm font-semibold ${payMode === k ? "bg-ink text-snow" : "border border-line bg-white text-ink hover:bg-paper"}`}>{l}</button>
+                    ))}
+                  </div>
+                  {payMode === "credit" && <p className="text-xs text-mist">The GRN value is added to {sup.name}'s account{sup.balance != null ? ` (now ${rs(sup.balance)})` : ""}. The new total shows after posting.</p>}
+                  {payMode === "cash" && <p className="text-xs text-mist">{sup.name} is paid the whole GRN value in cash now: it comes out of today's drawer cash in Day closing and shows in Expenses.</p>}
+                  {payMode === "part" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <input className="field" inputMode="numeric" placeholder="Paid now (Rs)" value={paid} onChange={(e) => setPaid(e.target.value)} />
+                      <select className="field" value={paidMethod} onChange={(e) => setPaidMethod(e.target.value)}>
+                        <option value="cash">Cash (from drawer)</option>
+                        <option value="bank">Bank transfer</option>
+                        <option value="cheque">Cheque</option>
+                        <option value="jazzcash">JazzCash</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
-              {sup && <p className="mt-1 text-xs text-mist">The GRN value is added to {sup.name}'s balance; a payment here takes it off. Ordered goods? Receive them from Purchase orders.</p>}
+              {sup && <p className="mt-1 text-xs text-mist">Ordered goods? Receive them from Purchase orders.</p>}
               <button onClick={postGrn} disabled={busy || lines.length === 0} className="btn-primary focus-ring mt-3 w-full">
                 {busy ? "Posting…" : `Post GRN · ${qty(lines.reduce((t, l) => t + l.qty, 0))} pieces`}
               </button>

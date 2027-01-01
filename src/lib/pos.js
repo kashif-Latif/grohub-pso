@@ -208,8 +208,9 @@ export const ledger = (branch, limit = 200) =>
   );
 
 /* ---- money ---- */
-export const addExpense = (branch, category, amount, description = null) =>
-  rpc("pos_add_expense", { p_branch: branch, p_category: category, p_amount: amount, p_description: description });
+export const addExpense = (branch, category, amount, description = null, { kind = "expense", employee = null, person = null } = {}) =>
+  rpc("pos_add_expense", { p_branch: branch, p_category: category, p_amount: amount, p_description: description, p_kind: kind, p_employee: employee, p_person: person });
+export const dayCashOut = (branch, date) => rpc("pos_day_cash_out", { p_branch: branch, p_date: date });
 export const voidExpense = (id) => rpc("pos_void_expense", { p_id: id });
 export const expensesOfDay = (branch, date) =>
   read(
@@ -270,6 +271,7 @@ export const customers = (branch, q = null, limit = 200) => rpc("pos_customers_l
 export const saveCustomer = (p) => rpc("pos_customer_save", { p });
 export const customerStatement = (id, branch) => rpc("pos_customer_statement", { p_customer: id, p_branch: branch });
 export const customerPayment = (p) => rpc("pos_customer_payment", { p });
+export const customerEntry = (p) => rpc("pos_customer_entry", { p });
 export const customerAdjust = (id, branch, amount, note) =>
   rpc("pos_customer_adjust", { p_customer: id, p_branch: branch, p_amount: amount, p_note: note });
 

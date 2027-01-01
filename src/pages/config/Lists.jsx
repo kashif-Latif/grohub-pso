@@ -14,6 +14,8 @@ export const LISTS = {
   department: { title: "Departments", one: "department", hint: "Renaming a department renames it on every item.", usedLabel: "Items" },
   city: { title: "Cities", one: "city" },
   city_area: { title: "City areas", one: "city area", parent: "city", parentLabel: "City" },
+  expense_category: { title: "Expense categories", one: "expense category" },
+  income_category: { title: "Income categories", one: "income category" },
   wallet_card: { title: "Wallet / Card", one: "payment method", extra: [{ k: "type", l: "Type", options: [["card", "Card"], ["wallet", "Mobile wallet"], ["bank", "Bank transfer"]] }, { k: "charges", l: "Charges (%)", type: "number" }] },
   size: { title: "Item sizes", one: "size", hint: "Renaming a size renames it on every item.", usedLabel: "Items" },
   customer_type: { title: "Customer types", one: "customer type" },

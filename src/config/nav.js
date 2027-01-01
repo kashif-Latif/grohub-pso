@@ -77,6 +77,8 @@ export const NAV_GROUPS = [
       { key: "l-department", label: "Departments", icon: "tag", to: "/till/lists/department", right: "masters.view" },
       { key: "l-city", label: "Cities", icon: "store", to: "/till/lists/city", right: "masters.view" },
       { key: "l-city_area", label: "City areas", icon: "store", to: "/till/lists/city_area", right: "masters.view" },
+      { key: "l-expense_category", label: "Expense categories", icon: "wallet", to: "/till/lists/expense_category", right: "masters.view" },
+      { key: "l-income_category", label: "Income categories", icon: "coins", to: "/till/lists/income_category", right: "masters.view" },
       { key: "l-wallet_card", label: "Wallet / Card", icon: "wallet", to: "/till/lists/wallet_card", right: "masters.view" },
       { key: "l-size", label: "Item sizes", icon: "tag", to: "/till/lists/size", right: "masters.view" },
       { key: "l-customer_type", label: "Customer types", icon: "user", to: "/till/lists/customer_type", right: "masters.view" },

@@ -31,7 +31,7 @@ function MiniBox({ value, label, className, onCommit, onScan, onDone, ...rest })
 
 /** The bill as it builds up while the cashier scans. One line per article, in the order first scanned.
  *  A plus quantity is a sale, a minus quantity is a return. `amountOf` gives a line's signed amount. */
-export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onPrice, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true }) {
+export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onPrice, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true, lowIds = null }) {
   const lastRow = useRef(null);
   const [discFor, setDiscFor] = useState(null); // line whose discount box is open
   const [priceFor, setPriceFor] = useState(null); // line whose sale-price box is open
@@ -64,6 +64,7 @@ export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refu
             className={`grid grid-cols-[1fr_124px_72px_28px] items-center gap-2 px-4 py-2 ${l.id === last?.id ? "bg-signal-soft" : ""}`}>
             <span className="min-w-0">
               <span className="block break-words text-base font-semibold text-ink">{l.n}</span>
+              {lowIds?.has(l.id) && <span className="mt-0.5 inline-block rounded bg-danger px-1.5 text-xs font-bold text-snow">Below cost</span>}
               {(() => {
                 // The price for this bill only: typing 2500 on a 2,948 article sells it at 2,500 on this bill.
                 // It is saved as a discount on the line; the article's price in the POS does not change.
