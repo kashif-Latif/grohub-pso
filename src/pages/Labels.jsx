@@ -246,6 +246,7 @@ function ShopLabels({ modeTabs }) {
                 <Num label="Page width" value={s.pageW} onChange={(v) => set("pageW", v)} />
                 <Num label="Page height" value={s.pageH} onChange={(v) => set("pageH", v)} />
                 <Num label="Top margin" value={s.top} onChange={(v) => set("top", v)} />
+                <Num label="Gap between labels" value={s.gap || 0} onChange={(v) => set("gap", v)} />
               </div>
             )}
             <p className="text-xs text-mist">Printer page: {s.pageW} × {s.pageH} mm ({(s.pageW / 25.4).toFixed(2)}″ × {(s.pageH / 25.4).toFixed(2)}″) — same as set in the printer driver.</p>

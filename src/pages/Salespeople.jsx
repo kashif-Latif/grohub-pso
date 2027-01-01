@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DateRangeCalendar, { rangeDates } from "../components/DateRangeCalendar";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import { useToast } from "../components/Toast";
@@ -16,9 +17,13 @@ export default function Salespeople() {
   const isAdmin = has("salespeople.save");
   const toast = useToast();
   const people = useAsync(() => pos.salespeople(shop.branch_id, true), [shop.branch_id]);
-  const [from, setFrom] = useState(monthStart());
-  const [to, setTo] = useState(today());
-  const rep = useAsync(() => pos.salespersonReport(shop.branch_id, from, to), [shop.branch_id, from, to]);
+  const [preset, setPreset] = useState("month");
+  const [cf, setCf] = useState(monthStart());
+  const [ct, setCt] = useState(today());
+  const [tf, setTf] = useState("");
+  const [tt, setTt] = useState("");
+  const [from, to] = rangeDates(preset, cf, ct);
+  const rep = useAsync(() => pos.salespersonReport(shop.branch_id, from, to, tf, tt), [shop.branch_id, from, to, tf, tt]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -78,9 +83,7 @@ export default function Salespeople() {
         <Card className="!p-0">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
             <h3 className="mr-auto text-md font-bold text-ink">Sales by salesperson</h3>
-            <input type="date" className="field h-9 w-auto" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
-            <span className="text-mist">to</span>
-            <input type="date" className="field h-9 w-auto" min={from} max={today()} value={to} onChange={(e) => setTo(e.target.value)} />
+            <DateRangeCalendar preset={preset} setPreset={setPreset} cf={cf} setCf={setCf} ct={ct} setCt={setCt} tf={tf} setTf={setTf} tt={tt} setTt={setTt} />
           </div>
           {rep.error ? <div className="p-4"><ErrorNote error={rep.error} onRetry={rep.reload} /></div> : rep.loading ? <div className="p-4"><Skeleton className="h-32" /></div> : !rows.length ? (
             <Empty icon="chart" title="No sales in these dates" />

@@ -228,6 +228,14 @@ export default function Sale() {
     scanRef.current?.focus();
   }
   const setLineQty = (id, q) => setCart((c) => c.map((l) => (l.id === id ? { ...l, qty: q } : l)));
+  // Sale price for this bill only (e.g. 2,948 sold at 2,500): kept as a per-piece discount on the line.
+  // A price that is empty, not lower than the article's price, or not a number puts the line back at full price.
+  const setLinePrice = (id, v) => setCart((c) => c.map((l) => {
+    if (l.id !== id) return l;
+    const t = String(v).replace(/[,\s]|rs/gi, "");
+    const price = Number(t);
+    return { ...l, d: t !== "" && Number.isFinite(price) && price >= 0 && price < l.p ? String(Math.round((l.p - price) * 100) / 100) : "" };
+  }));
   const setLineDiscount = (id, d) => setCart((c) => c.map((l) => (l.id === id ? { ...l, d: num(d.replace(/[%,\s]/g, "")) > 0 ? d : "" } : l)));
   function round() {
     const extra = total > 0 ? total % 10 : 0;
@@ -406,7 +414,7 @@ export default function Sale() {
         <div className="lg:sticky lg:top-20 lg:row-span-2 lg:self-start">
           <Card className="flex flex-col overflow-hidden !p-0 lg:h-[calc(100vh-184px)] lg:min-h-[440px]">
             <LiveBill shop={shop} cart={cart} last={last} amountOf={amountOf} gross={gross} disc={disc} refund={refund} total={total}
-              adjust={discount} onAdjust={(v) => setDiscount(num(v) > 0 ? v : "")} onRound={round} onDiscount={setLineDiscount}
+              adjust={discount} onAdjust={(v) => setDiscount(num(v) > 0 ? v : "")} onRound={round} onDiscount={setLineDiscount} onPrice={(id, v) => { setLinePrice(id, v); if (String(v).trim() && !reason.trim()) setReason("Price changed on bill"); }}
               onQty={setLineQty} onRemove={remove} onScan={scanCode} onDone={focusScan} onClear={resetCart} canDiscount={canDisc} canReturn={canReturn} />
             <div className="p-4 pt-3 [@media(max-height:760px)]:lg:pb-3 [@media(max-height:760px)]:lg:pt-1.5">
               <button onClick={submit} disabled={busy || (!hasSale && !hasReturn)} className={`focus-ring h-14 w-full text-xl font-extrabold [@media(max-height:760px)]:lg:h-12 ${total < 0 ? "btn bg-danger text-snow hover:brightness-110" : "btn-primary"}`}>

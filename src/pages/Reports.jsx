@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DateRangeCalendar, { rangeDates, clock } from "../components/DateRangeCalendar";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import * as pos from "../lib/pos";
@@ -14,9 +15,9 @@ function monthStart() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
-function Summary({ from, to }) {
+function Summary({ from, to, tf, tt }) {
   const { shop, has } = useApp();
-  const q = useAsync(() => pos.report(shop.branch_id, from, to), [shop.branch_id, from, to]);
+  const q = useAsync(() => pos.report(shop.branch_id, from, to, tf, tt), [shop.branch_id, from, to, tf, tt]);
   const r = q.data;
   const days = r?.days || [];
   const maxNet = Math.max(1, ...days.map((d) => num(d.net)));
@@ -158,16 +159,21 @@ export default function Reports() {
   const { shop, has } = useApp();
   const toast = useToast();
   const [code, setCode] = useState("summary");
-  const [from, setFrom] = useState(monthStart());
-  const [to, setTo] = useState(today());
+  // Hub-style calendar with optional times (10:00 AM to 6:00 PM, or one day 9:00 AM to another day 10:00 PM).
+  const [preset, setPreset] = useState("month");
+  const [cf, setCf] = useState(monthStart());
+  const [ct, setCt] = useState(today());
+  const [tf, setTf] = useState("");
+  const [tt, setTt] = useState("");
+  const [from, to] = rangeDates(preset, cf, ct);
   const [pay, setPay] = useState("");
   const [stock, setStock] = useState("nonzero");
   const [exporting, setExporting] = useState(false);
   const [filter, setFilter] = useState("");
   useEffect(() => setFilter(""), [code]);
   const q = useAsync(
-    () => (code === "summary" ? Promise.resolve(null) : pos.reportData(shop.branch_id, code, from, to, { pay, stock })),
-    [shop.branch_id, code, from, to, pay, stock],
+    () => (code === "summary" ? Promise.resolve(null) : pos.reportData(shop.branch_id, code, from, to, { pay, stock, ...(tf || tt ? { from_time: tf || null, to_time: tt || null } : {}) })),
+    [shop.branch_id, code, from, to, tf, tt, pay, stock],
   );
   const r = q.data;
   const cols = r?.columns || [];
@@ -182,7 +188,7 @@ export default function Reports() {
     try {
       const meta = {
         title: `${NAME[code]} — ${shop.name}`,
-        subtitle: NO_DATES.has(code) ? `As of ${longDate(today())}` : `${longDate(from)} to ${longDate(to)}${pay ? ` · ${pay}` : ""}`,
+        subtitle: NO_DATES.has(code) ? `As of ${longDate(today())}` : `${longDate(from)} to ${longDate(to)}${tf || tt ? `, ${tf ? clock(tf) : "start"} to ${tt ? clock(tt) : "end"}` : ""}${pay ? ` · ${pay}` : ""}`,
         columns: cols, rows, file: `${NAME[code]} ${shop.name} ${from} to ${to}`,
       };
       await (kind === "pdf" ? exportPdf(meta) : exportXlsx(meta));
@@ -199,9 +205,7 @@ export default function Reports() {
         <div className="flex flex-wrap items-center gap-2">
           {!NO_DATES.has(code) && (
             <>
-              <input type="date" className="field h-10 w-auto" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
-              <span className="text-mist">→</span>
-              <input type="date" className="field h-10 w-auto" max={today()} value={to} onChange={(e) => setTo(e.target.value)} />
+              <DateRangeCalendar preset={preset} setPreset={setPreset} cf={cf} setCf={setCf} ct={ct} setCt={setCt} tf={tf} setTf={setTf} tt={tt} setTt={setTt} />
             </>
           )}
           {code !== "summary" && has("reports.export") && <ExportButtons busy={exporting || !r} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
@@ -229,7 +233,7 @@ export default function Reports() {
 
         <div className="min-w-0">
           {code === "summary" ? (
-            <Summary from={from} to={to} />
+            <Summary from={from} to={to} tf={tf} tt={tt} />
           ) : (
             <>
               <div className="mb-3 flex flex-wrap items-center gap-2">

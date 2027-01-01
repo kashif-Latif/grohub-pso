@@ -175,6 +175,7 @@ export default function CarrefourLabels({ modeTabs }) {
             <div className="grid grid-cols-2 gap-2">
               <Num label="Move right (− left) mm" value={s.nudgeX} onChange={(v) => set("nudgeX", v)} />
               <Num label="Move down (− up) mm" value={s.nudgeY} onChange={(v) => set("nudgeY", v)} />
+              {s.cols > 1 && <Num label="Gap between labels mm" value={s.gap || 0} onChange={(v) => set("gap", v)} />}
             </div>
             <button onClick={() => setS({ ...CF_DEFAULTS })} className="text-xs font-semibold text-signal hover:underline">Reset Carrefour layout</button>
           </Card>

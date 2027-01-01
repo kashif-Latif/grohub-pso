@@ -49,7 +49,8 @@ export async function myShops() {
 }
 export const overview = () => rpc("pos_overview");
 export const day = (branch, date = null) => rpc("pos_day", { p_branch: branch, p_date: date });
-export const report = (branch, from, to) => rpc("pos_report", { p_branch: branch, p_from: from, p_to: to });
+export const report = (branch, from, to, fromTime, toTime) =>
+  rpc("pos_report", { p_branch: branch, p_from: from, p_to: to, ...(fromTime || toTime ? { p_from_time: fromTime || null, p_to_time: toTime || null } : {}) });
 
 /* ---- catalog / products / stock ---- */
 // Online: fetch and cache to IndexedDB. Offline: serve the last cached copy so
@@ -261,7 +262,8 @@ export const countHistory = (branch) => rpc("pos_count_history", { p_branch: bra
 /* ---- salespeople ---- */
 export const salespeople = (branch, all = false) => rpc("pos_salespeople_list", { p_branch: branch, p_all: all });
 export const saveSalesperson = (p) => rpc("pos_salesperson_save", { p });
-export const salespersonReport = (branch, from, to) => rpc("pos_salesperson_report", { p_branch: branch, p_from: from, p_to: to });
+export const salespersonReport = (branch, from, to, fromTime, toTime) =>
+  rpc("pos_salesperson_report", { p_branch: branch, p_from: from, p_to: to, ...(fromTime || toTime ? { p_from_time: fromTime || null, p_to_time: toTime || null } : {}) });
 
 /* ---- customers (udhaar accounts) ---- */
 export const customers = (branch, q = null, limit = 200) => rpc("pos_customers_list", { p_branch: branch, p_q: q, p_limit: limit });
@@ -298,8 +300,9 @@ export const productsPage = (catalog, q, filter, offset, limit, { name, barcode,
   });
 export const ledgerPage = (branch, { q, kind, from, to } = {}, offset = 0, limit = 100) =>
   rpc("pos_ledger_page", { p_branch: branch, p_q: q || null, p_kind: kind || null, p_from: from || null, p_to: to || null, p_offset: offset, p_limit: limit });
-export const salesPage = (branch, { from, to, q, kind, pay } = {}, offset = 0, limit = 100) =>
-  rpc("pos_sales_page", { p_branch: branch, p_from: from, p_to: to, p_q: q || null, p_kind: kind || null, p_pay: pay || null, p_offset: offset, p_limit: limit });
+export const salesPage = (branch, { from, to, fromTime, toTime, q, kind, pay } = {}, offset = 0, limit = 100) =>
+  rpc("pos_sales_page", { p_branch: branch, p_from: from, p_to: to, p_q: q || null, p_kind: kind || null, p_pay: pay || null, p_offset: offset, p_limit: limit,
+    ...(fromTime || toTime ? { p_from_time: fromTime || null, p_to_time: toTime || null } : {}) });
 /* ---- bill edit (Head Office) ---- */
 export const editSale = (p) => rpc("pos_sale_edit", { p });
 export const saleEdits = (id) => rpc("pos_sale_edits_of", { p_sale: id });

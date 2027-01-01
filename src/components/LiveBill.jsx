@@ -31,9 +31,10 @@ function MiniBox({ value, label, className, onCommit, onScan, onDone, ...rest })
 
 /** The bill as it builds up while the cashier scans. One line per article, in the order first scanned.
  *  A plus quantity is a sale, a minus quantity is a return. `amountOf` gives a line's signed amount. */
-export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true }) {
+export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refund, total, adjust, onAdjust, onRound, onDiscount, onPrice, onQty, onRemove, onScan, onDone, onClear, canDiscount = true, canReturn = true }) {
   const lastRow = useRef(null);
   const [discFor, setDiscFor] = useState(null); // line whose discount box is open
+  const [priceFor, setPriceFor] = useState(null); // line whose sale-price box is open
   // Bring the article just scanned into view, also when it is an older line higher up.
   useEffect(() => { lastRow.current?.scrollIntoView({ block: "nearest" }); }, [last]);
 
@@ -63,7 +64,30 @@ export default function LiveBill({ shop, cart, last, amountOf, gross, disc, refu
             className={`grid grid-cols-[1fr_124px_72px_28px] items-center gap-2 px-4 py-2 ${l.id === last?.id ? "bg-signal-soft" : ""}`}>
             <span className="min-w-0">
               <span className="block break-words text-base font-semibold text-ink">{l.n}</span>
-              <span className="block text-xs text-mist">{l.b} · {rs(l.p)}</span>
+              {(() => {
+                // The price for this bill only: typing 2500 on a 2,948 article sells it at 2,500 on this bill.
+                // It is saved as a discount on the line; the article's price in the POS does not change.
+                const each = l.qty > 0 ? l.p - lineDiscount(l) / l.qty : l.p;
+                const cut = l.qty > 0 && each < l.p;
+                if (priceFor === l.id) return (
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-mist">
+                    {l.b} · Sale price
+                    <MiniBox autoFocus label={`Sale price of ${l.n} on this bill`} className="h-8 w-20 px-2 text-sm font-bold" placeholder={String(l.p)} value={cut ? String(Math.round(each * 100) / 100) : ""}
+                      onCommit={(v) => { onPrice?.(l.id, v); setPriceFor(null); }} onScan={onScan} onDone={() => { setPriceFor(null); onDone(); }} />
+                    <span>of {rs(l.p)}</span>
+                  </span>
+                );
+                return (
+                  <span className="block text-xs text-mist">
+                    {l.b} ·{" "}
+                    {l.qty > 0 && canDiscount && onPrice ? (
+                      <button onClick={() => setPriceFor(l.id)} title="Change the price for this bill only" className="focus-ring rounded px-0.5 font-semibold text-signal underline decoration-dotted underline-offset-2 hover:decoration-solid">
+                        {cut ? <><s className="text-mist">{rs(l.p)}</s> {rs(each)}</> : rs(l.p)}
+                      </button>
+                    ) : rs(l.p)}
+                  </span>
+                );
+              })()}
               {l.qty > 0 && canDiscount && (discFor === l.id || l.d ? (
                 <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-mist">
                   Less

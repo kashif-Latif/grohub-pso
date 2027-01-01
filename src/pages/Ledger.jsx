@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DateRangeCalendar, { rangeDates } from "../components/DateRangeCalendar";
 import { useApp } from "../lib/appContext";
 import { useAsync } from "../lib/useAsync";
 import { useToast } from "../components/Toast";
@@ -37,8 +38,10 @@ export default function Ledger() {
   const [query, setQuery] = useState("");
   const q = useDebounced(query);
   const [kind, setKind] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [preset, setPreset] = useState("all");
+  const [cf, setCf] = useState(today());
+  const [ct, setCt] = useState(today());
+  const [from, to] = rangeDates(preset, cf, ct);
   const [page, setPage] = useState({ offset: 0, limit: 100 });
   const filters = { q, kind, from, to };
   useEffect(() => setPage((p) => ({ ...p, offset: 0 })), [q, kind, from, to, shop.branch_id]);
@@ -83,8 +86,7 @@ export default function Ledger() {
           <option value="">All types</option>
           {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
-        <input type="date" className="field h-10 w-auto" max={to || today()} value={from} onChange={(e) => setFrom(e.target.value)} title="From" />
-        <input type="date" className="field h-10 w-auto" min={from} max={today()} value={to} onChange={(e) => setTo(e.target.value)} title="To" />
+        <DateRangeCalendar allowAll preset={preset} setPreset={setPreset} cf={cf} setCf={setCf} ct={ct} setCt={setCt} />
       </div>
 
       {data.error ? (

@@ -214,26 +214,52 @@ function drawTest(s) {
  * Returns { printed, skipped: [items that don't fit] }.
  */
 export function printLabels(items, s, { test = false } = {}) {
-  const cells = [];
+  const left = (Number(s.left) || 0) + (Number(s.nudgeX) || 0);
+  const top = (Number(s.top) || 0) + (Number(s.nudgeY) || 0);
+  const gap = Number(s.gap) || 0;
+  const dpi = s.dpi || 203;
+  // Every label must sit fully inside the paper: when a picture runs past the edge, Chrome's print leaves out
+  // the other labels on that row. The Nimbus layout does run past it (2 mm down + 23 mm label on a 23.6 mm page),
+  // so the part of a label beyond the paper (blank margin) is cut off before printing.
+  const snap = (mmv) => (Math.floor((mmv / 25.4) * dpi) / dpi) * 25.4; // whole printer dots, so nothing is rescaled
+  const fullW = snap(s.labelW + 0.001), fullH = snap(s.labelH + 0.001);
+  const visH = Math.max(1, Math.min(fullH, snap(s.pageH - Math.max(0, top) - 0.25)));
+  const visW = (col) => Math.max(1, Math.min(fullW, snap(s.pageW - Math.max(0, left) - col * (s.labelW + gap) - 0.25)));
+  const crop = (cv, wMm, hMm) => {
+    const w = Math.min(cv.width, Math.round((wMm / 25.4) * dpi)), h = Math.min(cv.height, Math.round((hMm / 25.4) * dpi));
+    if (w === cv.width && h === cv.height) return cv.toDataURL("image/png");
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(cv, 0, 0);
+    return c.toDataURL("image/png");
+  };
+  const cells = []; // canvases in print order
   const skipped = [];
   if (test) {
-    for (let i = 0; i < s.cols; i++) cells.push(drawTest(s).toDataURL("image/png"));
+    const t = drawTest(s);
+    for (let i = 0; i < s.cols; i++) cells.push(t);
   } else {
     const cache = new Map();
     const cf = s.kind === "carrefour";
     for (const it of items) {
       if (!(cf ? checkFitCf(it.b, s) : checkFit(it.b, s)).ok) { skipped.push(it); continue; }
       const key = `${it.b}|${it.n}|${it.p}|${it.s}|${it.c}`;
-      if (!cache.has(key)) cache.set(key, (cf ? drawCarrefourLabel(it, s) : drawLabel(it, s)).toDataURL("image/png"));
+      if (!cache.has(key)) cache.set(key, cf ? drawCarrefourLabel(it, s) : drawLabel(it, s));
       for (let i = 0; i < Math.max(1, Number(it.qty) || 1); i++) cells.push(cache.get(key));
     }
   }
   if (!cells.length) return { printed: 0, skipped };
 
+  const urls = new Map(); // one picture per label and column
   const rows = [];
-  for (let i = 0; i < cells.length; i += s.cols) rows.push(cells.slice(i, i + s.cols));
-  const left = (Number(s.left) || 0) + (Number(s.nudgeX) || 0);
-  const top = (Number(s.top) || 0) + (Number(s.nudgeY) || 0);
+  for (let i = 0; i < cells.length; i += s.cols) {
+    rows.push(cells.slice(i, i + s.cols).map((cv, col) => {
+      const w = visW(col);
+      if (!urls.has(cv)) urls.set(cv, new Map());
+      const m = urls.get(cv);
+      if (!m.has(col)) m.set(col, { src: crop(cv, w, visH), w });
+      return m.get(col);
+    }));
+  }
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Barcode labels</title>
 <style>
   @page { size: ${s.pageW}mm ${s.pageH}mm; margin: 0; }
@@ -241,10 +267,10 @@ export function printLabels(items, s, { test = false } = {}) {
   html, body { width: ${s.pageW}mm; background: #fff; }
   .row { width: ${s.pageW}mm; height: ${s.pageH}mm; overflow: hidden; position: relative; break-after: page; page-break-after: always; }
   .row:last-child { break-after: auto; page-break-after: auto; }
-  .cells { position: absolute; left: ${left}mm; top: ${top}mm; display: flex; }
-  img { width: ${s.labelW}mm; height: ${s.labelH}mm; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .cells { position: absolute; left: ${left}mm; top: ${top}mm; display: flex; gap: ${gap}mm; }
+  img { flex: none; height: ${visH.toFixed(3)}mm; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 </style></head><body>
-${rows.map((r) => `<div class="row"><div class="cells">${r.map((src) => `<img src="${src}" alt="">`).join("")}</div></div>`).join("\n")}
+${rows.map((r) => `<div class="row"><div class="cells">${r.map((c) => `<img src="${c.src}" style="width:${c.w.toFixed(3)}mm" alt="">`).join("")}</div></div>`).join("\n")}
 <script>
   var imgs = document.images, left = imgs.length;
   function go(){ setTimeout(function(){ window.focus(); window.print(); }, 150); }
@@ -266,10 +292,11 @@ ${rows.map((r) => `<div class="row"><div class="cells">${r.map((src) => `<img sr
  * ==================================================================== */
 export const CF_PRESETS = [
   // Karkhana's Carrefour roll: two 38 × 28 mm labels side by side on 80 mm backing paper.
-  { id: "cf2x38x28", name: "2 across — 38 × 28 mm (80 mm roll)", pageW: 80, pageH: 28, cols: 2, labelW: 38, labelH: 28, left: 1, top: 0 },
-  { id: "cf1x38x28", name: "Single — 38 × 28 mm", pageW: 38, pageH: 28, cols: 1, labelW: 38, labelH: 28, left: 0, top: 0 },
-  { id: "cf1x38x25", name: "Single — 38 × 25 mm", pageW: 38, pageH: 25, cols: 1, labelW: 38, labelH: 25, left: 0, top: 0 },
-  { id: "cf1x50x25", name: "Single — 50 × 25 mm", pageW: 50.8, pageH: 25.4, cols: 1, labelW: 50.8, labelH: 25.4, left: 0, top: 0 },
+  // Same as Karkhana's "Roll, 2 side by side": 2 mm between the labels, centred on the 80 mm paper.
+  { id: "cf2x38x28", name: "2 across — 38 × 28 mm (80 mm roll)", pageW: 80, pageH: 28, cols: 2, labelW: 38, labelH: 28, left: 1, top: 0, gap: 2 },
+  { id: "cf1x38x28", name: "Single — 38 × 28 mm", pageW: 38, pageH: 28, cols: 1, labelW: 38, labelH: 28, left: 0, top: 0, gap: 0 },
+  { id: "cf1x38x25", name: "Single — 38 × 25 mm", pageW: 38, pageH: 25, cols: 1, labelW: 38, labelH: 25, left: 0, top: 0, gap: 0 },
+  { id: "cf1x50x25", name: "Single — 50 × 25 mm", pageW: 50.8, pageH: 25.4, cols: 1, labelW: 50.8, labelH: 25.4, left: 0, top: 0, gap: 0 },
 ];
 export const CF_DEFAULTS = { kind: "carrefour", preset: "cf2x38x28", ...CF_PRESETS[0], dpi: 203, company: "Carrefour", showPrice: false, nudgeX: 0, nudgeY: 0 };
 const CF_KEY = "grohub-pos-labels-carrefour";

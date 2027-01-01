@@ -15,6 +15,8 @@ import { rs, qty, num, timeOf, today, longDate } from "../lib/format";
 import { useDebounced } from "../lib/useDebounced";
 import { searchProducts } from "../lib/search";
 import { exportXlsx, exportPdf } from "../lib/exportFile";
+import DateRangeCalendar, { rangeDates, clock } from "../components/DateRangeCalendar";
+import { salesPng } from "../lib/reportPng";
 
 function payLabel(s) {
   const n = [+s.paid_cash && "Cash", +s.paid_card && "Card", +s.paid_jazzcash && "JazzCash", +s.paid_credit && "Credit"].filter(Boolean);
@@ -37,20 +39,25 @@ const asRow = (r) => ({ ...r, time: timeOf(r.sold_at), type: r.kind === "return"
 export default function Sales() {
   const { shop, isAdmin, has } = useApp();
   const toast = useToast();
-  const [tab, setTab] = useState("today");
-  const [from, setFrom] = useState(monthStart());
-  const [to, setTo] = useState(today());
+  // Date range like the Hub calendar, with optional times (e.g. 10:00 AM to 6:00 PM).
+  const [preset, setPreset] = useState("today");
+  const [cf, setCf] = useState(monthStart());
+  const [ct, setCt] = useState(today());
+  const [tf, setTf] = useState("");
+  const [tt, setTt] = useState("");
+  const [from, to] = rangeDates(preset, cf, ct);
+  const tab = preset === "today" && !tf && !tt ? "today" : "history";
   const [query, setQuery] = useState("");
   const q = useDebounced(query);
   const [kind, setKind] = useState("");
   const [pay, setPay] = useState("");
   const [page, setPage] = useState({ offset: 0, limit: 100 });
-  const range = tab === "today" ? { from: today(), to: today() } : { from, to };
-  const filters = { ...range, q, kind, pay };
-  useEffect(() => setPage((p) => ({ ...p, offset: 0 })), [tab, from, to, q, kind, pay, shop.branch_id]);
+  const range = { from, to };
+  const filters = { ...range, fromTime: tf, toTime: tt, q, kind, pay };
+  useEffect(() => setPage((p) => ({ ...p, offset: 0 })), [tab, from, to, tf, tt, q, kind, pay, shop.branch_id]);
   const data = useAsync(
     () => pos.salesPage(shop.branch_id, filters, page.offset, tab === "today" ? 5000 : page.limit),
-    [shop.branch_id, tab, from, to, q, kind, pay, page.offset, page.limit], // eslint-disable-line react-hooks/exhaustive-deps
+    [shop.branch_id, tab, from, to, tf, tt, q, kind, pay, page.offset, page.limit], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const d = data.data;
   const rows = d?.rows || [];
@@ -84,6 +91,8 @@ export default function Sales() {
       toast({ type: "error", text: e.message });
     }
   }
+  const periodLabel = (range.from === range.to ? longDate(range.from) : `${longDate(range.from)} to ${longDate(range.to)}`)
+    + (tf || tt ? `, ${tf ? clock(tf) : "start"} to ${tt ? clock(tt) : "end"}` : "");
   async function doExport(type) {
     setExporting(true);
     try {
@@ -93,8 +102,9 @@ export default function Sales() {
         all.push(...r.rows.map(asRow));
         if (all.length >= r.total || !r.rows.length) break;
       }
-      const label = range.from === range.to ? longDate(range.from) : `${longDate(range.from)} to ${longDate(range.to)}`;
-      const meta = { title: `Sales — ${shop.name}`, subtitle: `${label} · ${all.length} bills · net ${rs(t.net)}`, columns: COLS, rows: all, file: `Sales ${shop.name} ${range.from} to ${range.to}` };
+      const file = `Sales ${shop.name} ${range.from} to ${range.to}${tf || tt ? ` ${(tf || "0000").replace(":", "")}-${(tt || "2359").replace(":", "")}` : ""}`;
+      if (type === "png") return await salesPng({ shop: shop.name, period: periodLabel, totals: t, rows: all, file });
+      const meta = { title: `Sales — ${shop.name}`, subtitle: `${periodLabel} · ${all.length} bills · net ${rs(t.net)}`, columns: COLS, rows: all, file };
       await (type === "pdf" ? exportPdf(meta) : exportXlsx(meta));
     } catch (e) {
       toast({ type: "error", text: e.message });
@@ -106,22 +116,18 @@ export default function Sales() {
   return (
     <>
       <PageHead title="Shop sales" subtitle={shop.name}>
-        {has("sales.export") && <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />}
+        {has("sales.export") && (
+          <div className="flex gap-1.5">
+            <ExportButtons busy={exporting} onExcel={() => doExport("xlsx")} onPdf={() => doExport("pdf")} />
+            <button type="button" onClick={() => doExport("png")} disabled={exporting} className="btn-quiet focus-ring h-10 px-3 text-sm font-semibold" title="Save as a picture (PNG) to send on WhatsApp">
+              <Icon name="image" className="h-4 w-4" /> Picture
+            </button>
+          </div>
+        )}
       </PageHead>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-control bg-paper p-1 ring-1 ring-line">
-          {[["today", "Today"], ["history", "History"]].map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`h-9 rounded-[8px] px-4 text-sm font-semibold ${tab === k ? "bg-white text-ink shadow-card" : "text-mist"}`}>{l}</button>
-          ))}
-        </div>
-        {tab === "history" && (
-          <>
-            <input type="date" className="field h-10 w-auto" max={to} value={from} onChange={(e) => setFrom(e.target.value)} title="From" />
-            <span className="text-mist">to</span>
-            <input type="date" className="field h-10 w-auto" min={from} max={today()} value={to} onChange={(e) => setTo(e.target.value)} title="To" />
-          </>
-        )}
+        <DateRangeCalendar preset={preset} setPreset={setPreset} cf={cf} setCf={setCf} ct={ct} setCt={setCt} tf={tf} setTf={setTf} tt={tt} setTt={setTt} />
         <div className="relative min-w-[200px] flex-1">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist"><Icon name="search" className="h-4 w-4" /></span>
           <input className="field pl-10" placeholder="Bill no., customer, phone, salesperson or item" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -136,11 +142,12 @@ export default function Sales() {
       </div>
 
       {d && (
-        <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7">
           <Stat label="Net sales" value={rs(t.net)} sub={`gross ${rs(t.gross)}`} icon="coins" tone="signal" />
           <Stat label="Bills" value={qty(t.bills)} sub={`${qty(t.returns)} returns · ${qty(t.items)} pcs`} icon="cart" tone="ink" />
           <Stat label="Cash" value={rs(t.cash)} icon="wallet" tone="plain" />
-          <Stat label="Card / JazzCash" value={rs(num(t.card) + num(t.jazzcash))} sub={`card ${rs(t.card)}`} icon="tag" tone="plain" />
+          <Stat label="Card" value={rs(t.card)} icon="tag" tone="plain" />
+          <Stat label="JazzCash" value={rs(t.jazzcash)} icon="wifi" tone="plain" />
           <Stat label="Credit" value={rs(t.credit)} icon="user" tone="plain" />
           <Stat label="Discount" value={rs(t.discount)} icon="percent" tone="plain" />
         </div>
